@@ -1,6 +1,6 @@
 name: oref
-description: Reactive values and observable, type-safe asynchronous commands for Dart, interoperable with ValueListenable.
-version: 3.0.0-dev.1
+description: Reactive state management for Dart with signals, computed values, type-safe async commands and ValueListenable support.
+version: 3.0.0
 repository: https://github.com/medz/oref
 
 topics:
