@@ -7,7 +7,8 @@
   Share a single upstream observer while external listeners are registered.
 - Support synchronous effects with cleanup, reusable reactive scopes, batching
   and untracked reads.
-- Add typed asynchronous commands with observable running and error state.
+- Construct typed asynchronous operations directly with `Command(fn)` and
+  observe their `running` and `error` state.
 - Include runnable profile, publishing, following and search examples.
 
 This development API replaces the earlier runtime. Oref 2.x integrations,

@@ -22,7 +22,7 @@ final class ProfileEditor(
         draft.value != _saved.value,
   );
 
-  late final save = command(() async {
+  late final save = Command(() async {
     final submitted = draft.value;
     if (submitted.name.isEmpty) throw ArgumentError('Enter a name');
     // Keep edits typed during the request. Only advance the saved snapshot.

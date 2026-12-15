@@ -18,7 +18,7 @@ void main() {
       final sent = <Profile>[];
       final editor = ProfileEditor((name: 'Lin', bio: 'Reader'), (draft) {
         sent.add(draft);
-        return sent.length == 1 ? ack.future : Future.value(draft);
+        return sent.length == 1 ? ack.future : .value(draft);
       });
       editor.bio.value = ' Writer ';
       final first = editor.save();
@@ -97,7 +97,7 @@ void main() {
         if (offset == 0) return (titles: ['A'], next: 1);
         if (offline) throw StateError('offline');
         return (titles: ['B'], next: null);
-      }, debounce: Duration.zero);
+      }, debounce: .zero);
 
       search.keyword.value = 'old';
       final previous = search.current.value!;
@@ -120,7 +120,7 @@ void main() {
       expect(current.error.value, isNull);
       search.keyword.value = 'cancelled';
       search.dispose();
-      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(.zero);
       expect(log, ['old@0', 'new@0', 'new@1', 'new@1']);
     },
   );

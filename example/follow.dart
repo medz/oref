@@ -6,8 +6,8 @@ typedef SetFollowing = Future<void> Function(String authorId, bool follow);
 final class Following(final SetFollowing write) {
   final _authors = <String, AuthorFollow>{};
 
-  AuthorFollow author(String id, {required bool initial}) => _authors
-      .putIfAbsent(id, () => AuthorFollow(initial, (next) => write(id, next)));
+  AuthorFollow author(String id, {required bool initial}) =>
+      _authors.putIfAbsent(id, () => .new(initial, (next) => write(id, next)));
 }
 
 final class AuthorFollow(
@@ -18,7 +18,7 @@ final class AuthorFollow(
   Readable<bool> get following => _following;
   Readable<bool> get saving => _toggle.running;
 
-  late final _toggle = command(() async {
+  late final _toggle = Command(() async {
     final before = _following.value;
     _following.value = !before;
     try {

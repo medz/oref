@@ -105,7 +105,7 @@ per-query result isolation.
 
 ## Commands and concurrency
 
-`command(fn)` stores the typed function on an object with two read-only signals.
+`Command(fn)` stores the typed function on an object with two read-only signals.
 Keep that object on the business model so every caller observes the same state.
 
 - `running.value` becomes true before the body runs. It remains true until all

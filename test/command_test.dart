@@ -8,9 +8,11 @@ void main() {
   test(
     'direct calls and arbitrary signatures preserve typed results and defaults',
     () async {
-      final increment = command((int n) async => n + 1);
-      final move = command((String id, int to) async => (id, to));
-      final send = command(
+      final Command<Future<int> Function(int)> increment = .new(
+        (n) async => n + 1,
+      );
+      final move = Command((String id, int to) async => (id, to));
+      final send = Command(
         (String id, {required String channel, bool notify = true}) async =>
             (id: id, channel: channel, notify: notify),
       );
@@ -27,7 +29,7 @@ void main() {
     () async {
       final failure = StateError('conflict');
       var attempts = 0;
-      final save = command(() {
+      final save = Command(() {
         if (attempts++ == 0) throw failure;
         return Future.value(7);
       });
@@ -54,7 +56,7 @@ void main() {
       final a = Completer<int>(), b = Completer<int>();
       final older = Exception('first');
       final newer = Exception('second');
-      final load = command((Completer<int> request) => request.future);
+      final load = Command((Completer<int> request) => request.future);
       final ValueListenable<bool> running = load.running;
       final transitions = <bool>[];
       void record() => transitions.add(running.value);
@@ -77,7 +79,7 @@ void main() {
     'a running listener can start a second call without an idle pulse',
     () async {
       final gate = Completer<void>();
-      final save = command((Future<void> task) => task);
+      final save = Command((Future<void> task) => task);
       late Future<void> nested;
       final transitions = <bool>[];
       void onStart() {
@@ -97,7 +99,7 @@ void main() {
 
   test('a command body does not subscribe the invoking effect', () async {
     final token = Signal(1);
-    final read = command(() async => token.value);
+    final read = Command(() async => token.value);
     final calls = <Future<int>>[];
     final effect = Effect((_) => calls.add(read()));
     token.value++;

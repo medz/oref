@@ -1,19 +1,13 @@
 import 'effects.dart';
 import 'values.dart';
 
-/// Preserves the signature of [body] and gives it observable execution state.
+/// An asynchronous operation with its original signature and observable state.
 ///
-/// Keep one command per operation, for example `final save = command(api.save)`.
+/// Keep one command per operation, for example `final save = Command(api.save)`.
 /// Functions returning a Future with zero, one or two required positional
-/// parameters can be called directly. See [Command.run] for named arguments.
-Command<F> command<F extends Function>(F body) => Command._(body);
-
-/// A typed operation. Each invocation keeps its own result and exceptions.
-/// Calls may overlap. No requests are retried, dropped or cancelled.
-final class Command<F extends Function> {
-  Command._(this._body);
-
-  final F _body;
+/// parameters can be called directly. See [run] for named arguments.
+/// Calls may overlap. Each caller keeps its own result and exceptions.
+final class Command<F extends Function>(final F _body) {
   final _running = Signal(false);
   final _error = Signal<Object?>(null);
   int _active = 0;

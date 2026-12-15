@@ -3,7 +3,7 @@ import 'dart:io';
 
 typedef Article = ({String id, String title, int revision, String? channel});
 
-final class RevisionConflict implements Exception {}
+final class RevisionConflict() implements Exception;
 
 /// A real HTTP client. The server at the bottom of this file is a local fixture.
 final class NewsroomClient(final Uri origin) {
@@ -21,7 +21,7 @@ final class NewsroomClient(final Uri origin) {
   }) async {
     final request = await _http.putUrl(_article(draft.id));
     request.headers.set(HttpHeaders.ifMatchHeader, '"${draft.revision}"');
-    request.headers.contentType = ContentType.json;
+    request.headers.contentType = .json;
     request.add(
       utf8.encode(jsonEncode({'channel': channel, 'notify': notify})),
     );
@@ -50,18 +50,15 @@ final class NewsroomClient(final Uri origin) {
 }
 
 /// One draft on an ephemeral loopback port. No external accounts or messages.
-final class LocalNewsroom {
-  LocalNewsroom._(this._server) {
+final class LocalNewsroom._(final HttpServer _server) {
+  this {
     _server.listen(_serve);
   }
 
   static Future<LocalNewsroom> start() async =>
-      LocalNewsroom._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+      ._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
 
-  final HttpServer _server;
-  late final client = NewsroomClient(
-    Uri.http('127.0.0.1:${_server.port}', '/'),
-  );
+  late final client = NewsroomClient(.http('127.0.0.1:${_server.port}', '/'));
   final notifications = <String>[];
   var _revision = 1;
   var _title = 'Dart at the edge';
@@ -91,7 +88,7 @@ final class LocalNewsroom {
         _revision++;
         if (input['notify'] == true) notifications.add(_title);
       }
-      response.headers.contentType = ContentType.json;
+      response.headers.contentType = .json;
       response.headers.set(HttpHeaders.etagHeader, '"$_revision"');
       response.add(
         utf8.encode(

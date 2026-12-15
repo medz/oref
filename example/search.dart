@@ -5,12 +5,12 @@ import 'package:oref/oref.dart';
 typedef Page = ({List<String> titles, int? next});
 typedef FindArticles = Future<Page> Function(String term, int offset);
 
-final class ArticleSearch {
-  ArticleSearch(
-    FindArticles find, {
-    Duration debounce = const Duration(milliseconds: 300),
-  }) {
-    _watch = Effect((onCleanup) {
+final class ArticleSearch(
+  FindArticles find, {
+  Duration debounce = const .new(milliseconds: 300),
+}) {
+  this {
+    _watch = .new((onCleanup) {
       final term = keyword.value.trim();
       if (term.isEmpty) {
         _current.value = null;
@@ -44,10 +44,10 @@ final class SearchResults(final String term, final FindArticles find) {
   Readable<Object?> get error => _load.error;
   late final hasMore = Computed(() => _next.value != null);
 
-  late final _load = command((int offset) async {
+  late final _load = Command((int offset) async {
     final page = await find(term, offset);
     batch(() {
-      _titles.value = List.unmodifiable(_titles.value.followedBy(page.titles));
+      _titles.value = .unmodifiable(_titles.value.followedBy(page.titles));
       _next.value = page.next;
     });
   });
@@ -74,7 +74,7 @@ Future<void> main() async {
     final titles = hits.skip(offset).take(2).toList();
     final end = offset + titles.length;
     return (titles: titles, next: end < hits.length ? end : null);
-  }, debounce: Duration.zero);
+  }, debounce: .zero);
 
   final view = Effect((_) {
     final results = search.current.value;

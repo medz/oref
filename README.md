@@ -20,7 +20,7 @@ class BioEditor(String initial, final Future<void> Function(String) update) {
     () => !save.running.value && bio.value.trim() != _saved.value,
   );
 
-  late final save = command(() async {
+  late final save = Command(() async {
     final submitted = bio.value.trim();
     await update(submitted);
     _saved.value = submitted;
@@ -71,7 +71,7 @@ the original operation's result or exception to its caller. Use direct calls
 for zero, one or two required positional arguments.
 
 ```dart
-final archive = command((int id) async => 'Archived $id');
+final archive = Command((int id) async => 'Archived $id');
 await archive(42);
 ```
 
@@ -79,7 +79,7 @@ For arbitrary signatures, `run` supplies the original typed function, including
 its named arguments and defaults.
 
 ```dart
-final publish = command((String id, {required String channel}) async {
+final publish = Command((String id, {required String channel}) async {
   return '$channel/$id';
 });
 final path = await publish.run((send) => send('123', channel: 'tech'));

@@ -27,36 +27,33 @@ mixin _Disposable {
 /// Cleanups run in reverse order before a rerun and on disposal. Exceptions
 /// propagate. A throwing callback never installs that run's cleanup. Use a
 /// [ReactiveScope] when setup may fail before the constructor returns a handle.
-final class Effect with _Disposable {
-  Effect(void Function(OnCleanup onCleanup) callback) {
-    _effect = alien.effect(() {
-      List<void Function()>? cleanups;
-      var open = true;
-      void register(void Function() cleanup) {
-        if (!open) {
-          throw StateError('Register cleanup during the effect callback.');
-        }
-        (cleanups ??= []).add(cleanup);
+final class Effect(void Function(OnCleanup onCleanup) callback)
+    with _Disposable {
+  final _effect = alien.effect(() {
+    List<void Function()>? cleanups;
+    var open = true;
+    void register(void Function() cleanup) {
+      if (!open) {
+        throw StateError('Register cleanup during the effect callback.');
       }
+      (cleanups ??= []).add(cleanup);
+    }
 
-      try {
-        callback(register);
-      } finally {
-        open = false;
+    try {
+      callback(register);
+    } finally {
+      open = false;
+    }
+
+    final stack = cleanups;
+    if (stack == null) return null;
+    if (stack.length == 1) return stack.first;
+    return () {
+      for (final cleanup in stack.reversed) {
+        cleanup();
       }
-
-      final stack = cleanups;
-      if (stack == null) return null;
-      if (stack.length == 1) return stack.first;
-      return () {
-        for (final cleanup in stack.reversed) {
-          cleanup();
-        }
-      };
-    });
-  }
-
-  late final alien.Effect _effect;
+    };
+  });
 
   @override
   void _stop() => _effect();
@@ -66,8 +63,8 @@ final class Effect with _Disposable {
 ///
 /// The upstream scope belongs to the subscriber active at construction.
 /// It can be entered repeatedly, but does not itself rerun on changes.
-final class ReactiveScope with _Disposable {
-  ReactiveScope() {
+final class ReactiveScope() with _Disposable {
+  this {
     _scope = alien.effectScope(() => _node = preset.getActiveSub()!);
   }
 

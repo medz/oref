@@ -5,8 +5,8 @@ import 'src/newsroom.dart';
 final class ArticleEditor(final NewsroomClient api) {
   final _drafts = <String, Signal<Article>>{};
 
-  late final open = command((String id) async => _accept(await api.fetch(id)));
-  late final publish = command(_publish);
+  late final open = Command((String id) async => _accept(await api.fetch(id)));
+  late final publish = Command(_publish);
 
   Future<Article> _publish(
     String id, {
@@ -28,7 +28,7 @@ final class ArticleEditor(final NewsroomClient api) {
 
   // Detail and list views keep their original reference across refreshes.
   Readable<Article> _accept(Article article) {
-    final slot = _drafts.putIfAbsent(article.id, () => Signal(article));
+    final slot = _drafts.putIfAbsent(article.id, () => .new(article));
     if (article.revision > slot.value.revision) slot.value = article;
     return slot;
   }

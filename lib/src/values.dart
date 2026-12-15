@@ -9,15 +9,12 @@ import 'effects.dart' show untracked;
 ///
 /// Adding a listener observes subsequent changes. Read [value] for the initial
 /// snapshot. Remove each registration when its consumer goes away.
-abstract interface class Readable<T> implements ValueListenable<T> {
-  @override
-  T get value;
-}
+abstract interface class Readable<T>() implements ValueListenable<T>;
 
 /// A writable value. Assign a new object to publish a collection change.
 /// Both signals and computed values use [identical] for change detection.
 sealed class Signal<T> implements Readable<T> {
-  factory Signal(T value) = _Signal<T>;
+  factory(T value) = _Signal<T>;
 
   set value(T next);
 }
@@ -27,27 +24,28 @@ sealed class Signal<T> implements Readable<T> {
 /// Keep the computation free of side effects. A thrown error is cached until
 /// a dependency changes. An active listener keeps the derivation observed.
 sealed class Computed<T> implements Readable<T> {
-  factory Computed(T Function() compute) => _Computed<T>((_) => compute());
+  factory(T Function() compute) => _Computed<T>((_) => compute());
 
   /// Supplies the last successful result, or null before the first success.
-  factory Computed.withPrevious(T Function(T? previous) compute) = _Computed<T>;
+  factory withPrevious(T Function(T? previous) compute) = _Computed<T>;
 }
 
 // Each public value is a single upstream node. Keep graph operations private.
-final class _Signal<T> extends preset.SignalNode<T>
+final class _Signal<T>(T initial)
+    extends preset.SignalNode<T>
     with _Observable<T>
     implements Signal<T> {
-  _Signal(T initial)
-    : super(flags: .mutable, currentValue: initial, pendingValue: initial);
+  this : super(flags: .mutable, currentValue: initial, pendingValue: initial);
 
   @override
   set value(T next) => set(next);
 }
 
-final class _Computed<T> extends preset.ComputedNode<T>
+final class _Computed<T>(T Function(T?) compute)
+    extends preset.ComputedNode<T>
     with _Observable<T>
     implements Computed<T> {
-  _Computed(T Function(T?) compute) : super(flags: .none, getter: compute);
+  this : super(flags: .none, getter: compute);
 }
 
 mixin _Observable<T> implements Readable<T> {
@@ -60,7 +58,7 @@ mixin _Observable<T> implements Readable<T> {
 
   @override
   void addListener(VoidCallback listener) {
-    (_listeners ??= _Listeners(this)).add(listener);
+    (_listeners ??= .new(this)).add(listener);
   }
 
   @override
@@ -75,8 +73,8 @@ mixin _Observable<T> implements Readable<T> {
 
 /// One detached upstream effect per externally observed value. An outer
 /// effect must neither own this subscription nor track reads by its listeners.
-final class _Listeners {
-  _Listeners(Readable<Object?> source) {
+final class _Listeners(Readable<Object?> source) {
+  this {
     stop = untracked(
       () => alien.effect(() {
         try {
@@ -124,7 +122,7 @@ final class _Listeners {
         try {
           _callbacks[i]?.call();
         } catch (error, stack) {
-          Listenable.onError(error, stack, ErrorContext.listener);
+          Listenable.onError(error, stack, .listener);
         }
       }
     } finally {
