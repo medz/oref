@@ -1,0 +1,16 @@
+/.dart_tool/
+/.dn-plugins-dependencies
+/build/
+/dn_plugins.lock
+/pubspec.lock
+/pubspec_overrides.yaml
+
+# Local platform hosts created by dn create --empty.
+/.idea/
+/.metadata
+/.vscode/
+/*.iml
+/android/
+/assets/
+/ios/
+/tool/

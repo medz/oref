@@ -1,14 +1,12 @@
 import 'dart:async';
 
 import 'package:oref/oref.dart';
+import 'package:oref_examples/follow.dart';
+import 'package:oref_examples/newsroom.dart';
+import 'package:oref_examples/profile.dart';
+import 'package:oref_examples/publish.dart';
+import 'package:oref_examples/search.dart';
 import 'package:test/test.dart';
-
-import '../example/follow.dart' show Following;
-import '../example/oref_example.dart' show Profile, ProfileEditor;
-import '../example/publish.dart' show ArticleEditor, PublishCall;
-import '../example/search.dart' show ArticleSearch, Page, nextLoadingState;
-import '../example/src/newsroom.dart'
-    show Article, LocalNewsroom, RevisionConflict;
 
 void main() {
   test(

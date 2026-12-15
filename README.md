@@ -102,22 +102,20 @@ ValueListenableBuilder(
 
 ## Explore the examples
 
-Run the profile editor from the repository root with Dart 3.13 or later.
+Start with the [cart](example/dart/bin/cart.dart) for signals, computed values
+and batching. Then try editing the same [profile](example/dart/lib/profile.dart)
+in [Flutter](example/flutter/lib/main.dart), [Jaspr](example/jaspr/web/main.dart)
+or [DartNative](example/dartnative/lib/profile_page.dart). Only the view changes.
 
-```sh
-dart pub get
-dart run example/oref_example.dart
-```
-
-| Example | What to watch |
+| Dart workflow | What to watch |
 | --- | --- |
-| [Profile editor](example/oref_example.dart) | Save a snapshot while keeping newer edits. |
-| [Article publishing](example/publish.dart) | Handle an HTTP 412 conflict, reload the draft and retry. |
-| [Following an author](example/follow.dart) | Update two views optimistically and roll both back on failure. |
-| [Search and pagination](example/search.dart) | Debounce input and keep late responses out of the current results. |
+| [Profile editor](example/dart/lib/profile.dart) | Save a snapshot while keeping newer edits. |
+| [Article publishing](example/dart/bin/publish.dart) | Handle an HTTP 412 conflict, reload the draft and retry. |
+| [Following an author](example/dart/lib/follow.dart) | Update two views optimistically and roll both back on failure. |
+| [Search and pagination](example/dart/lib/search.dart) | Debounce input and keep late responses out of the current results. |
 
-The [example guide](example/README.md) includes commands and expected output.
-All four programs run locally without credentials.
+The [example guide](example/README.md) lists the SDK requirements and run
+commands for each project.
 
 ## How it works
 
@@ -129,7 +127,7 @@ All four programs run locally without credentials.
 - **Commands** expose `running` and `error` as read-only values. Listener
   failures leave each call's result or exception intact. Direct calls support
   up to two required positional arguments. For named arguments, use `run` or
-  share a typed `call` extension as in the [publishing example](example/publish.dart).
+  share a typed `call` extension as in the [publishing example](example/dart/lib/publish.dart).
 
 The [core guide](doc/guide/reactive-core.md) covers batching, cleanup,
 overlapping requests and why tracking stops at the first `await`.

@@ -1,0 +1,21 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+
+linter:
+  rules:
+    unnecessary_primary_constructor_body: true
+    unnecessary_type_name_in_constructor: true
+    use_declaring_parameters: true
+    use_primary_constructors: true
+
+plugins:
+  prefer_shorthands: 0.5.0
+
+prefer_shorthands:
+  # Keep inferred declarations short, e.g. final save = Command(api.save).
+  convert_implicit_declaration: false

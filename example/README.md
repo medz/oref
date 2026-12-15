@@ -1,116 +1,72 @@
 # Oref examples
 
-Run `dart pub get` once at the repository root. All four examples run on the
-Dart VM with local data. They require no Flutter SDK, credentials or external
-services.
+Start with a [shopping cart](dart/bin/cart.dart), or compare the same
+[profile editor](dart/lib/profile.dart) across three UI frameworks. Each
+project has its own `pubspec.yaml`.
 
-[Profile](#edit-a-profile) · [Publishing](#publish-an-article) · [Following](#follow-an-author) · [Search](#search-articles)
+| Project | Start here | What it shows |
+| --- | --- | --- |
+| [Dart](dart/README.md) | [Cart](dart/bin/cart.dart) | Batch changes, save drafts, roll back an optimistic update, retry a publish and paginate search results. |
+| [Flutter](#flutter) | [Profile form](flutter/lib/main.dart) | Pass a computed value directly to `ValueListenableBuilder`. |
+| [Jaspr](#jaspr) | [Web form](jaspr/web/main.dart) | Pass the same computed value to Jaspr's builder and handle form submission. |
+| [DartNative](dartnative/README.md) | [Save bar](dartnative/lib/profile_page.dart) | Read `editor.status.watch(context)` inside the widget that needs updates. |
 
-## Edit a profile
+## Dart workspace
 
-```sh
-dart run example/oref_example.dart
-```
-
-[ProfileEditor](oref_example.dart) keeps the draft separate from the last
-saved profile. While the in-memory store saves `Writer`, the user changes
-their bio to `Editor`.
-
-```text
-Saved Writer, still editing Editor
-```
-
-The first save leaves the button enabled because the draft still has unsaved
-changes. The second save commits `Editor` and disables the button. The button
-listens to `canSave` through the standard `ValueListenable<bool>` interface.
-
-## Publish an article
+Dart 3.13 or later runs the core library, the [five CLI examples](dart/README.md)
+and the Jaspr client. Run these commands from the repository root.
 
 ```sh
-dart run example/publish.dart
+dart pub get
+dart run example/dart/bin/cart.dart
+dart run example/dart/bin/profile.dart
 ```
 
-[ArticleEditor](publish.dart) sends the draft revision in an HTTP `If-Match`
-header. Another editor changes the headline, so the [local server](src/newsroom.dart)
-rejects revision 1 with HTTP 412. The editor reloads revision 2 and publishes
-it to the tech channel. The original subscriber sees revision 3.
+The cart prints `$12` and then `$50`. Changing the quantity and the unit price
+in one batch keeps the intermediate `$60` off the receipt.
 
-The editor declares `late final publish = Command(_publish);` and Dart infers
-the method's full signature. After opening the latest draft, the caller can
-check `running` immediately and await the published `Article`.
+## One editor, three views
 
-```dart
-final sending = editor.publish(
-  '123',
-  channel: 'tech',
-  notify: false,
-);
-print(editor.publish.running.value);
-final article = await sending;
-print(article.channel); // tech
-```
+Change the bio and select **Save changes**. Keep typing while the button is
+disabled. After one second, the first save finishes and **Unsaved changes**
+returns. Save again to see **All changes saved**. Clear the display name to
+see **Enter a name**.
 
-The example's `PublishCall` extension supplies the default for `notify` and
-works with any command that shares the signature. For a one-off call, use the
-original function through `run` without writing an extension.
+All three views use [`ProfileEditor`](dart/lib/profile.dart) and the same
+in-memory save. Only the status and button subscribe to `editor.status`.
+Flutter and DartNative resolve their dependencies separately with their own
+SDKs.
 
-```dart
-await editor.publish.run((send) {
-  return send(
-    '123',
-    channel: 'tech',
-    notify: false,
-  );
-});
-```
+### Flutter
 
-The server listens on a temporary loopback port and closes on exit. The
-retry disables notifications, so the local queue stays empty.
-
-```text
-v3 Dart at the edge, revised [tech]
-Notifications queued: 0
-```
-
-## Follow an author
+Use Flutter 3.50 or later. The web target runs in Chrome.
 
 ```sh
-dart run example/follow.dart
+cd example/flutter
+flutter pub get
+flutter run -d chrome
 ```
 
-[Following](follow.dart) keeps one entry per author in a signed-in session.
-The feed and the profile page share that entry. Both show the change immediately
-and both roll back when the first write fails offline.
+### Jaspr
 
-```text
-Offline. Both views rolled back.
-```
-
-Once the connection recovers, the example simulates a tap on both buttons at
-once. Only the first tap writes to the store. The final set of subscriptions
-is `{lin}`. A new session gets its own author directory.
-
-## Search articles
+Jaspr [0.24.0-beta.3](https://pub.dev/packages/jaspr/versions/0.24.0-beta.3)
+uses the same `ValueListenable` from `package:listen` as Oref and Flutter.
+After resolving the workspace, compile the client and serve the web directory.
+Open [the local page](http://127.0.0.1:8080/) in a browser.
 
 ```sh
-dart run example/search.dart
+cd example/jaspr
+dart compile js web/main.dart -o web/main.dart.js
+python3 -m http.server 8080 --bind 127.0.0.1 --directory web
 ```
 
-[ArticleSearch](search.dart) gives each search its own results and cursor.
-Changing the query cancels a pending debounce timer. Requests already in
-flight can finish, but they can only update their original results.
+### DartNative
 
-The demo uses a local catalog and a zero-delay timer in place of the default
-300 ms debounce. It holds the Flutter response until both Dart pages arrive.
-
-```text
-Requests: [Flutter@0, Dart@0, Dart@2]
-```
-
-The intermediate query `Da` never reaches the catalog. Two requests for the
-next page produce a single read at offset 2. Even after the Flutter response
-arrives, the results are still `Dart streams`, `Dart isolates` and `Dart AOT`.
+The [DartNative guide](dartnative/README.md) covers the local `listen` adapter
+and native host setup. The SDK must bundle Dart 3.13 or later. DartNative
+1.13.1 bundles Dart 3.12.2, so its standard dependency resolver cannot yet
+load this example.
 
 ---
 
-[Oref](../README.md) · [Core guide](../doc/guide/reactive-core.md) · [Business tests](../test/business_test.dart)
+[Oref](../README.md) · [Core guide](../doc/guide/reactive-core.md) · [Business tests](dart/test/business_test.dart)

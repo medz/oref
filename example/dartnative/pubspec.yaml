@@ -1,0 +1,19 @@
+name: oref_dartnative_example
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  dartnative: ^1.0.0
+  dartnative_android: ^1.0.0
+  dartnative_ios: ^1.0.0
+  listen: ^1.0.1
+  oref:
+    path: ../..
+  oref_examples:
+    path: ../dart
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.30.0

@@ -10,7 +10,8 @@
 - Construct typed asynchronous operations directly with `Command(fn)` and
   observe their `running` and `error` state. Report observer failures separately
   so each call keeps its own result or exception.
-- Include runnable profile, publishing, following and search examples.
+- Add five Dart examples and share a profile editor across Flutter, Jaspr and
+  DartNative, with a separate project for each host.
 
 This development API replaces the earlier runtime. Oref 2.x integrations,
 widget helpers and developer tooling are not included.
