@@ -100,7 +100,7 @@ callback, as the current run's cleanup is only installed after it returns.
 Tracking, cleanup registration, batching and scoped ownership end when the
 synchronous callback returns. Only the synchronous prefix of an async function
 is inside these boundaries. Arrange cancellation or ownership of later work
-explicitly. See [search](../../example/search.dart) for timer cleanup and
+explicitly. See [search](../../example/dart/lib/search.dart) for timer cleanup and
 per-query result isolation.
 
 ## Commands and concurrency
@@ -128,8 +128,8 @@ A named signature can have an application-specific extension on
 `Command<ThatSignature>`. Keep the extension in scope at the call site.
 Default values are absent from Dart function types, so declare the default
 once on the public extension and require the value in the inner function.
-[Article publishing](../../example/publish.dart) demonstrates this pattern.
+[Article publishing](../../example/dart/lib/publish.dart) demonstrates this pattern.
 
-The [profile editor](../../example/oref_example.dart) disables saving while busy.
-[Following](../../example/follow.dart) checks for a pending write before acting.
-[Search](../../example/search.dart) gives each query its own cursor and command.
+The [profile editor](../../example/dart/lib/profile.dart) disables saving while busy.
+[Following](../../example/dart/lib/follow.dart) checks for a pending write before acting.
+[Search](../../example/dart/lib/search.dart) gives each query its own cursor and command.

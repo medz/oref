@@ -1,0 +1,15 @@
+name: oref_examples
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  listen: ^1.0.1
+  # The Flutter and DartNative apps also import this package outside the workspace.
+  oref:
+    path: ../..
+
+dev_dependencies:
+  test: ^1.30.0

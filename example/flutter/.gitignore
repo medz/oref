@@ -1,0 +1,6 @@
+/.dart_tool/
+/.flutter-plugins-dependencies
+/build/
+/coverage/
+/pubspec.lock
+/pubspec_overrides.yaml

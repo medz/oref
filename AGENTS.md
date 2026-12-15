@@ -12,8 +12,10 @@ closed resource RFC without a new explicit direction.
 
 - `lib/oref.dart` is the public entry point.
 - `lib/src/` contains values, listener interop, effects, scopes and commands.
-- `test/` exercises the public API and example workflows.
-- `example/` contains runnable business examples and a loopback HTTP fixture.
+- `test/` exercises the public API.
+- `example/dart/` contains the CLI programs, shared models and business tests.
+- `example/jaspr/` shares the root Dart workspace with `example/dart/`.
+- `example/flutter/` and `example/dartnative/` use their SDKs independently.
 - `doc/guide/reactive-core.md` documents semantics and limitations.
 
 ## Commands
@@ -22,10 +24,10 @@ closed resource RFC without a new explicit direction.
 - `dart format --output=none --set-exit-if-changed lib test example`
 - `dart analyze`
 - `dart test`
-- `dart run example/oref_example.dart`
-- `dart run example/publish.dart`
-- `dart run example/follow.dart`
-- `dart run example/search.dart`
+- `(cd example/dart && dart test)`
+- `dart run example/dart/bin/profile.dart` (see `example/README.md` for all examples)
+- `(cd example/jaspr && dart compile js web/main.dart -o web/main.dart.js)`
+- `(cd example/flutter && flutter pub get && flutter analyze --fatal-infos && flutter test)`
 - `dart pub publish --dry-run` (validation only, never publish without approval)
 
 ## Architecture

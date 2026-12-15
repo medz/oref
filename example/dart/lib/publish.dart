@@ -1,6 +1,6 @@
 import 'package:oref/oref.dart';
 
-import 'src/newsroom.dart';
+import 'newsroom.dart';
 
 final class ArticleEditor(final NewsroomClient api) {
   final _drafts = <String, Signal<Article>>{};
@@ -45,40 +45,4 @@ typedef Publication<R> = Future<R> Function(
 extension PublishCall<R> on Command<Publication<R>> {
   Future<R> call(String id, {required String channel, bool notify = true}) =>
       run((send) => send(id, channel: channel, notify: notify));
-}
-
-Future<void> main() async {
-  final server = await LocalNewsroom.start();
-  final view = ReactiveScope();
-  try {
-    final editor = ArticleEditor(server.client);
-    final article = await editor.open('123');
-    view.run(() {
-      Effect((_) {
-        final draft = article.value;
-        print(
-          'v${draft.revision} ${draft.title} [${draft.channel ?? "draft"}]',
-        );
-      });
-      Effect((_) {
-        if (editor.publish.running.value) {
-          print('Publishing…');
-        } else if (editor.publish.error.value is RevisionConflict) {
-          print('Publish rejected (HTTP 412). Reloading before retry.');
-        }
-      });
-    });
-
-    server.revise('Dart at the edge, revised');
-    try {
-      await editor.publish('123', channel: 'tech');
-    } on RevisionConflict {
-      await editor.open('123');
-      await editor.publish('123', channel: 'tech', notify: false);
-    }
-    print('Notifications queued: ${server.notifications.length}');
-  } finally {
-    view.dispose();
-    await server.close();
-  }
 }

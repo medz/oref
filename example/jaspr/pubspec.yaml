@@ -1,0 +1,11 @@
+name: oref_jaspr_example
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  jaspr: ^0.24.0-beta.3
+  oref: ^3.0.0-dev.1
+  oref_examples: any

@@ -1,15 +1,13 @@
-# Dart package and local build output
-.dart_tool/
-.pub/
-.pub-cache/
+/.dart_tool/
+/.pub/
+/.pub-cache/
 /pubspec.lock
-/doc/api/
-build/
-coverage/
+/pubspec_overrides.yaml
+/build/
+/coverage/
 
-# Local tools and editors
-.idea/
-*.iml
-*.log
-.DS_Store
-.local/
+/.idea/
+/*.iml
+/*.log
+/.DS_Store
+/.local/

@@ -16,6 +16,10 @@ funding:
 environment:
   sdk: ^3.13.0
 
+workspace:
+  - example/dart
+  - example/jaspr
+
 dependencies:
   alien_signals: ^2.5.2
   listen: ^1.0.1
