@@ -1,64 +1,116 @@
-# Oref 业务示例
+# Oref examples
 
-在仓库根目录执行 `dart pub get`。这四个示例都能单独运行，无需 Flutter、账号或外部 API。
+Run `dart pub get` once at the repository root. All four examples run on the
+Dart VM with local data. They require no Flutter SDK, credentials or external
+services.
 
-## 保存资料时继续编辑
+[Profile](#edit-a-profile) · [Publishing](#publish-an-article) · [Following](#follow-an-author) · [Search](#search-articles)
+
+## Edit a profile
 
 ```sh
 dart run example/oref_example.dart
 ```
 
-[ProfileEditor](oref_example.dart) 分别保存输入框和服务端确认的内容。第一次保存提交
-`Writer`，请求返回前用户又输入了 `Editor`。第一次请求完成后，按钮会重新启用。
-第二次保存完成后，按钮才保持禁用。这里用内存变量模拟已保存的资料。
+[ProfileEditor](oref_example.dart) keeps the draft separate from the last
+saved profile. While the in-memory store saves `Writer`, the user changes
+their bio to `Editor`.
 
-## 两位编辑同时处理一篇稿件
+```text
+Saved Writer, still editing Editor
+```
+
+The first save leaves the button enabled because the draft still has unsaved
+changes. The second save commits `Editor` and disables the button. The button
+listens to `canSave` through the standard `ValueListenable<bool>` interface.
+
+## Publish an article
 
 ```sh
 dart run example/publish.dart
 ```
 
-[ArticleEditor](publish.dart) 使用版本号保护发布操作。[本地 HTTP 服务](src/newsroom.dart)
-只监听回环地址的随机端口，退出时关闭。另一位编辑修改标题后，用 v1 发布会收到
-HTTP 412。重新加载 v2 再发布，原来订阅的文章会更新为 v3。
+[ArticleEditor](publish.dart) sends the draft revision in an HTTP `If-Match`
+header. Another editor changes the headline, so the [local server](src/newsroom.dart)
+rejects revision 1 with HTTP 412. The editor reloads revision 2 and publishes
+it to the tech channel. The original subscriber sees revision 3.
 
-编辑器用普通 Dart 方法 `_publish` 实现业务逻辑。Dart 会从方法推断完整签名。
-
-```dart
-late final publish = Command(_publish);
-```
-
-页面可以直接观察执行状态。
+The editor declares `late final publish = Command(_publish);` and Dart infers
+the method's full signature. After opening the latest draft, the caller can
+check `running` immediately and await the published `Article`.
 
 ```dart
-final sending = editor.publish('123', channel: 'tech', notify: false);
-print(editor.publish.running.value); // true
+final sending = editor.publish(
+  '123',
+  channel: 'tech',
+  notify: false,
+);
+print(editor.publish.running.value);
 final article = await sending;
 print(article.channel); // tech
 ```
 
-`PublishCall` 只扩展匹配签名的 `Command`，并负责 `notify` 的默认值。
-同样的签名可以共用这个扩展。只调用一次的复杂签名也可以直接写
-`editor.publish.run((send) => send('123', channel: 'tech', notify: false))`。
-示例重试时关闭通知，因此本地通知队列为空。没有连接真实推送服务。
+The example's `PublishCall` extension supplies the default for `notify` and
+works with any command that shares the signature. For a one-off call, use the
+original function through `run` without writing an extension.
 
-## 列表和详情页关注同一作者
+```dart
+await editor.publish.run((send) {
+  return send(
+    '123',
+    channel: 'tech',
+    notify: false,
+  );
+});
+```
+
+The server listens on a temporary loopback port and closes on exit. The
+retry disables notifications, so the local queue stays empty.
+
+```text
+v3 Dart at the edge, revised [tech]
+Notifications queued: 0
+```
+
+## Follow an author
 
 ```sh
 dart run example/follow.dart
 ```
 
-[Following](follow.dart) 每个会话持有一份作者目录。第一次请求模拟离线，
-两个视图先显示已关注，失败后一起回退。联网后两处同时点击，只执行一次写入。
-切换账号时创建新的目录。
+[Following](follow.dart) keeps one entry per author in a signed-in session.
+The feed and the profile page share that entry. Both show the change immediately
+and both roll back when the first write fails offline.
 
-## 防抖搜索和分页
+```text
+Offline. Both views rolled back.
+```
+
+Once the connection recovers, the example simulates a tap on both buttons at
+once. Only the first tap writes to the store. The final set of subscriptions
+is `{lin}`. A new session gets its own author directory.
+
+## Search articles
 
 ```sh
 dart run example/search.dart
 ```
 
-[ArticleSearch](search.dart) 每次搜索都创建独立的分页状态，旧请求只能更新旧列表。
-演示把默认的 300 毫秒防抖缩短到一个事件循环，使用本地文章目录控制返回顺序。
-最终请求记录为 `[Flutter@0, Dart@0, Dart@2]`，最后返回的 Flutter 结果不会覆盖
-三条 Dart 结果。输入变化会取消尚未启动的计时器，已发出的请求仍会完成。
+[ArticleSearch](search.dart) gives each search its own results and cursor.
+Changing the query cancels a pending debounce timer. Requests already in
+flight can finish, but they can only update their original results.
+
+The demo uses a local catalog and a zero-delay timer in place of the default
+300 ms debounce. It holds the Flutter response until both Dart pages arrive.
+
+```text
+Requests: [Flutter@0, Dart@0, Dart@2]
+```
+
+The intermediate query `Da` never reaches the catalog. Two requests for the
+next page produce a single read at offset 2. Even after the Flutter response
+arrives, the results are still `Dart streams`, `Dart isolates` and `Dart AOT`.
+
+---
+
+[Oref](../README.md) · [Core guide](../doc/guide/reactive-core.md) · [Business tests](../test/business_test.dart)

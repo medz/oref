@@ -1,107 +1,139 @@
-# Oref
+# ![Oref](doc/assets/oref.svg)
 
-Oref is a pure Dart library for reactive values and observable async operations.
-It uses [alien_signals](https://pub.dev/packages/alien_signals) for tracking
-and [listen](https://pub.dev/packages/listen) for `ValueListenable` interoperability.
+<p align="center">
+  <strong>Signals and async commands for Dart</strong><br>
+  <a href="#get-started">Get started</a> &nbsp;·&nbsp;
+  <a href="doc/guide/reactive-core.md">Core guide</a> &nbsp;·&nbsp;
+  <a href="example/README.md">Examples</a>
+</p>
 
-This checkout contains the **Oref 3 development API**. Use Dart 3.13 or newer
-and a path dependency to try it before release.
+Oref brings reactive state to ordinary Dart classes. Store a value in a
+`Signal`, derive another with `Computed`, and wrap an async method in a
+`Command` to track progress and errors. Oref requires neither Flutter nor
+code generation.
 
-## An editor that keeps unsaved changes
+## Get started
+
+```sh
+dart pub add oref
+```
+
+### Keep edits made during a save
+
+Someone taps **Save** and keeps typing. The button should stay disabled while
+the request runs, then turn back on if there are newer edits.
 
 ```dart
 import 'package:oref/oref.dart';
 
-class BioEditor(String initial, final Future<void> Function(String) update) {
+class BioEditor(String initial) {
   final bio = Signal(initial);
   final _saved = Signal(initial);
 
+  late final save = Command(_save);
   late final canSave = Computed(
-    () => !save.running.value && bio.value.trim() != _saved.value,
+    () => !save.running.value &&
+        bio.value != _saved.value,
   );
 
-  late final save = Command(() async {
-    final submitted = bio.value.trim();
-    await update(submitted);
-    _saved.value = submitted;
+  Future<void> _save() async {
+    final text = bio.value;
+    await send(text);
+    _saved.value = text;
+  }
+}
+
+Future<void> send(String bio) async {
+  print('Saved $bio');
+}
+```
+
+`_save` remembers the text it sent. When the request finishes, it updates
+only `_saved`. The draft stays intact and `canSave` updates automatically.
+
+<details>
+<summary>Run the editor in a Dart program</summary>
+
+Add this `main` function to the same file. The `Effect` prints the button
+state whenever it changes.
+
+```dart
+Future<void> main() async {
+  final editor = BioEditor('Reader');
+  final button = Effect((_) {
+    print(editor.canSave.value);
   });
+
+  try {
+    editor.bio.value = 'Writer';
+    final pending = editor.save();
+    editor.bio.value = 'Editor';
+    await pending;
+  } finally {
+    button.dispose();
+  }
 }
 ```
 
-The editor snapshots the submitted text. If the user keeps typing while the
-request runs, the newer edit stays in the field and enables the next save.
+The request saves **Writer**. The final value is `true` because **Editor**
+is still unsaved.
 
-```dart
-final editor = BioEditor('Reader', (text) async => print('Saved $text'));
-final view = Effect((_) => print('Save enabled: ${editor.canSave.value}'));
+</details>
 
-try {
-  editor.bio.value = 'Writer';
-  await editor.save();
-} finally {
-  view.dispose();
-}
-```
+## Use the same model in Flutter
 
-## Run the examples
-
-```sh
-dart pub get
-dart run example/oref_example.dart
-dart run example/publish.dart
-dart run example/follow.dart
-dart run example/search.dart
-```
-
-| Business code | What to look for |
-| --- | --- |
-| [Profile editor](example/oref_example.dart) | Keep a new edit during save and use a native `ValueListenable<bool>` for the button. |
-| [Article publishing](example/publish.dart) | Call `editor.publish('123', channel: 'tech')`, handle HTTP 412, refresh and retry on a local server. |
-| [Following an author](example/follow.dart) | Share one optimistic change between list and detail, roll back offline and suppress a second tap. |
-| [Article search](example/search.dart) | Debounce typing, isolate late results and paginate without duplicate reads. |
-
-The examples run without credentials. Only publishing opens a socket, on a
-temporary loopback port. The [example guide](example/README.md) includes the
-expected results in Chinese.
-
-## Commands
-
-Wrap an async function once. A command tracks `running` and `error` and returns
-the original operation's result or exception to its caller. Use direct calls
-for zero, one or two required positional arguments.
-
-```dart
-final archive = Command((int id) async => 'Archived $id');
-await archive(42);
-```
-
-For arbitrary signatures, `run` supplies the original typed function, including
-its named arguments and defaults.
-
-```dart
-final publish = Command((String id, {required String channel}) async {
-  return '$channel/$id';
-});
-final path = await publish.run((send) => send('123', channel: 'tech'));
-```
-
-The publishing example supplies a typed `call` extension for its recurring
-signature. Dart cannot automatically forward arbitrary named parameters.
-Oref adds no members to `Function` and uses no code generation.
-
-## Flutter
-
-`Readable<T>` implements `ValueListenable<T>` from `package:listen`. On Flutter
-versions that share this interface (verified on Flutter 3.50.3), pass computed
-values and command state directly to Flutter widgets.
+Every `Readable<T>` implements `ValueListenable<T>` from
+[listen](https://pub.dev/packages/listen). On Flutter versions that use
+the same interface, pass `editor.canSave` directly to `ValueListenableBuilder`.
 
 ```dart
 ValueListenableBuilder(
   valueListenable: editor.canSave,
-  builder: (context, enabled, child) => Text(enabled ? 'Save' : 'Save disabled'),
+  builder: (_, enabled, _) {
+    return FilledButton(
+      onPressed: enabled
+          ? editor.save.call
+          : null,
+      child: const Text('Save'),
+    );
+  },
 )
 ```
 
-The [core guide](doc/guide/reactive-core.md) covers subscriptions, cleanup,
-batching, asynchronous boundaries and overlapping calls. See [MIT](LICENSE)
-for the license.
+## Explore the examples
+
+Run the profile editor from the repository root with Dart 3.13 or later.
+
+```sh
+dart pub get
+dart run example/oref_example.dart
+```
+
+| Example | What to watch |
+| --- | --- |
+| [Profile editor](example/oref_example.dart) | Save a snapshot while keeping newer edits. |
+| [Article publishing](example/publish.dart) | Handle an HTTP 412 conflict, reload the draft and retry. |
+| [Following an author](example/follow.dart) | Update two views optimistically and roll both back on failure. |
+| [Search and pagination](example/search.dart) | Debounce input and keep late responses out of the current results. |
+
+The [example guide](example/README.md) includes commands and expected output.
+All four programs run locally without credentials.
+
+## How it works
+
+- **Values** use [alien_signals](https://pub.dev/packages/alien_signals) for
+  dependency tracking and caching. A computed value tracks only the inputs it
+  reads on its current branch.
+- **Effects** run immediately and again when their dependencies change. Call
+  `dispose()` to stop one effect or group several in a `ReactiveScope`.
+- **Commands** expose `running` and `error` as read-only values. Each call
+  returns its own future. Call commands with up to two required positional
+  arguments directly. For named arguments, use `run` or share a typed `call`
+  extension as in the [publishing example](example/publish.dart).
+
+The [core guide](doc/guide/reactive-core.md) covers batching, cleanup,
+overlapping requests and why tracking stops at the first `await`.
+
+---
+
+[MIT license](LICENSE) · [Changelog](CHANGELOG.md) · [Continuous integration](https://github.com/medz/oref/actions/workflows/test.yml)
