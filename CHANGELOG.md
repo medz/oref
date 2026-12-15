@@ -12,6 +12,7 @@
   so each call keeps its own result or exception.
 - Add five Dart examples and share a profile editor across Flutter, Jaspr and
   DartNative, with a separate project for each host.
+- Ship the `oref-state-management` agent skill with the package.
 
 This development API replaces the earlier runtime. Oref 2.x integrations,
 widget helpers and developer tooling are not included.

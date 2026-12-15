@@ -19,6 +19,7 @@ jobs:
       - run: dart pub get
       - run: dart format --output=none --set-exit-if-changed lib test example
       - run: dart analyze --fatal-infos
+      - run: dart run skills_lint
       - run: dart test
       - run: dart test
         working-directory: example/dart

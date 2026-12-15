@@ -26,4 +26,5 @@ dependencies:
 
 dev_dependencies:
   lints: ^6.1.0
+  skills_lint: ^0.5.5
   test: ^1.30.0

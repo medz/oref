@@ -128,4 +128,4 @@ arrives, the results are still `Dart streams`, `Dart isolates` and `Dart AOT`.
 
 ---
 
-[All examples](../README.md) · [Core guide](../../doc/guide/reactive-core.md) · [Business tests](test/business_test.dart)
+[All examples](../README.md) · [Agent skill](../../skills/oref-state-management/SKILL.md) · [Business tests](test/business_test.dart)
