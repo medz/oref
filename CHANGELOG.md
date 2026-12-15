@@ -1,18 +1,35 @@
-## Unreleased
+## 3.0.0
 
-### 3.0.0-dev.1
+Oref now runs on Dart 3.13 or later without Flutter or code generation.
+It uses `alien_signals` for dependency tracking and `listen` for
+`ValueListenable` interoperability.
 
-- Rebuild Oref as a Dart 3.13+ package over alien_signals and listen.
-- Expose Signal and Computed as ValueListenable-compatible Readable values.
-  Share a single upstream observer while external listeners are registered.
-- Support synchronous effects with cleanup, reusable reactive scopes, batching
-  and untracked reads.
-- Construct typed asynchronous operations directly with `Command(fn)` and
-  observe their `running` and `error` state. Report observer failures separately
-  so each call keeps its own result or exception.
-- Add five Dart examples and share a profile editor across Flutter, Jaspr and
-  DartNative, with a separate project for each host.
-- Ship the `oref-state-management` agent skill with the package.
+### Migrating from 2.x
 
-This development API replaces the earlier runtime. Oref 2.x integrations,
-widget helpers and developer tooling are not included.
+**Breaking changes.** The 2.x runtime, Flutter widget helpers and hooks,
+reactive collections, async utilities, analyzer plugin and DevTools extension
+have been removed.
+
+- Create `Signal(0)` once in the model that owns the state. Replace `count()`
+  and `count.set(1)` with `count.value` and `count.value = 1`.
+- Derive values with `Computed(() => count.value * 2)`. Both `Signal` and
+  `Computed` implement `Readable<T>`. Pass them to a compatible
+  `ValueListenableBuilder` in place of `SignalBuilder`.
+- Register cleanup synchronously with the `onCleanup` callback supplied
+  by `Effect`. Call `dispose()` when its owner goes away. Create related
+  effects inside `scope.run(setup)` on a `ReactiveScope` to dispose them together.
+- Group synchronous writes with `batch`. Replace `untrack(count)` with
+  `untracked(() => count.value)` for reads outside dependency tracking.
+- Assign a new collection to a signal when its contents change.
+
+### Highlights
+
+- External listeners on the same value share one upstream observer.
+- Wrap a method with `late final save = Command(_save);` and observe
+  `save.running.value` and `save.error.value`. Overlapping calls keep their
+  own results and exceptions. Only the most recently started call updates
+  the error. Observer failures are reported separately.
+- Explore five [Dart examples](example/dart/README.md) and a shared
+  [profile editor](example/README.md) for Flutter, Jaspr and DartNative.
+- Install the [Oref skill](skills/oref-state-management/SKILL.md) with
+  `dart run skills@ get --package oref` for 16 guides and a reusable editor.
