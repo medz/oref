@@ -110,7 +110,7 @@ or [DartNative](example/dartnative/lib/profile_page.dart). Only the view changes
 | Dart workflow | What to watch |
 | --- | --- |
 | [Profile editor](example/dart/lib/profile.dart) | Save a snapshot while keeping newer edits. |
-| [Article publishing](example/dart/lib/publish.dart) | Handle an HTTP 412 conflict, reload the draft and retry. |
+| [Article publishing](example/dart/bin/publish.dart) | Handle an HTTP 412 conflict, reload the draft and retry. |
 | [Following an author](example/dart/lib/follow.dart) | Update two views optimistically and roll both back on failure. |
 | [Search and pagination](example/dart/lib/search.dart) | Debounce input and keep late responses out of the current results. |
 
