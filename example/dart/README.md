@@ -112,8 +112,9 @@ dart run bin/search.dart
 ```
 
 [ArticleSearch](lib/search.dart) gives each search its own results and cursor.
-Changing the query cancels a pending debounce timer. Requests already in
-flight can finish, but they can only update their original results.
+Editing surrounding whitespace keeps the current pages and cursor. Changing
+the query or closing the page cancels the pending timer. Requests already
+in flight can finish, but they can only update their original results.
 
 The demo uses a local catalog and a zero-delay timer in place of the default
 300 ms debounce. It holds the Flutter response until both Dart pages arrive.
@@ -128,4 +129,4 @@ arrives, the results are still `Dart streams`, `Dart isolates` and `Dart AOT`.
 
 ---
 
-[All examples](../README.md) · [Core guide](../../doc/guide/reactive-core.md) · [Business tests](test/business_test.dart)
+[All examples](../README.md) · [Agent skill](../../skills/oref-state-management/SKILL.md) · [Business tests](test/business_test.dart)

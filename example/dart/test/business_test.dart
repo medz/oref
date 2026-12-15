@@ -135,8 +135,13 @@ void main() {
       expect(search.current.value!.titles.value, ['A', 'B']);
       expect(current.hasMore.value, isFalse);
       expect(current.error.value, isNull);
+      search.keyword.value = ' new ';
+      expect(search.current.value, same(current));
+
+      // A view can close synchronously when the new query is announced.
+      search.current.addListener(search.dispose);
       search.keyword.value = 'cancelled';
-      search.dispose();
+      search.current.removeListener(search.dispose);
       await Future<void>.delayed(.zero);
       expect(log, ['old@0', 'new@0', 'new@1', 'new@1']);
     },

@@ -16,13 +16,14 @@ closed resource RFC without a new explicit direction.
 - `example/dart/` contains the CLI programs, shared models and business tests.
 - `example/jaspr/` shares the root Dart workspace with `example/dart/`.
 - `example/flutter/` and `example/dartnative/` use their SDKs independently.
-- `doc/guide/reactive-core.md` documents semantics and limitations.
+- `skills/oref-state-management/` ships guidance and examples for package consumers.
 
 ## Commands
 
 - `dart pub get`
-- `dart format --output=none --set-exit-if-changed lib test example`
+- `dart format --output=none --set-exit-if-changed lib test example skills`
 - `dart analyze`
+- `dart run skills_lint`
 - `dart test`
 - `(cd example/dart && dart test)`
 - `dart run example/dart/bin/profile.dart` (see `example/README.md` for all examples)
@@ -48,6 +49,7 @@ runtime write prohibition or a claim that upstream detects arbitrary cycles.
 
 Use standard Dart formatting and snake_case file names. Keep public exports small.
 Add regressions for changes to lifecycle, cleanup, exceptions, or reentrancy.
-Update README, the core guide, and Unreleased changelog for public behavior.
+Update README, the relevant skill references and the Unreleased changelog for
+public behavior. Keep the skill usable when installed outside this repository.
 Document actual verification and any limitations in PR descriptions. Draft PRs
 must not be merged, released, or deployed without explicit authorization.

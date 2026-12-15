@@ -69,4 +69,4 @@ load this example.
 
 ---
 
-[Oref](../README.md) · [Core guide](../doc/guide/reactive-core.md) · [Business tests](dart/test/business_test.dart)
+[Oref](../README.md) · [Agent skill](../skills/oref-state-management/SKILL.md) · [Business tests](dart/test/business_test.dart)

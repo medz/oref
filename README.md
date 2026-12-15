@@ -1,10 +1,10 @@
-# ![Oref](doc/assets/oref.svg)
+# ![Oref](assets/oref.svg)
 
 <p align="center">
   <strong>Signals and async commands for Dart</strong><br>
   <a href="#get-started">Get started</a> &nbsp;·&nbsp;
-  <a href="doc/guide/reactive-core.md">Core guide</a> &nbsp;·&nbsp;
-  <a href="example/README.md">Examples</a>
+  <a href="example/README.md">Examples</a> &nbsp;·&nbsp;
+  <a href="#agent-skill">Agent skill</a>
 </p>
 
 Oref brings reactive state to ordinary Dart classes. Store a value in a
@@ -129,8 +129,18 @@ commands for each project.
   up to two required positional arguments. For named arguments, use `run` or
   share a typed `call` extension as in the [publishing example](example/dart/lib/publish.dart).
 
-The [core guide](doc/guide/reactive-core.md) covers batching, cleanup,
-overlapping requests and why tracking stops at the first `await`.
+## Agent skill
+
+From a project that depends on Oref, install its [Dart package skill](https://dart.dev/ai/package-skills).
+
+```sh
+dart run skills@ get --package oref
+```
+
+Browse the [skill index](skills/oref-state-management/SKILL.md) or go straight
+to [typed commands](skills/oref-state-management/references/commands.md),
+[out-of-order responses](skills/oref-state-management/references/concurrency.md)
+and [reducing rebuilds](skills/oref-state-management/references/performance.md).
 
 ---
 

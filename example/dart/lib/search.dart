@@ -6,20 +6,13 @@ typedef Page = ({List<String> titles, int? next});
 typedef FindArticles = Future<Page> Function(String term, int offset);
 
 final class ArticleSearch(
-  FindArticles find, {
+  final FindArticles _find, {
   Duration debounce = const .new(milliseconds: 300),
 }) {
   this {
     _watch = Effect((onCleanup) {
-      final term = keyword.value.trim();
-      if (term.isEmpty) {
-        _current.value = null;
-        return;
-      }
-
-      // Each search owns its pages. A late response only updates its old list.
-      final results = SearchResults(term, find);
-      _current.value = results;
+      final results = current.value;
+      if (results == null) return;
       final timer = Timer(debounce, () {
         // Background errors are displayed through results.error.
         results.loadMore().ignore();
@@ -29,8 +22,13 @@ final class ArticleSearch(
   }
 
   final keyword = Signal('');
-  final _current = Signal<SearchResults?>(null);
-  Readable<SearchResults?> get current => _current;
+  // Each search owns its pages. A late response only updates its old list.
+  late final current = Computed<SearchResults?>.withPrevious((previous) {
+    final term = keyword.value.trim();
+    if (term.isEmpty) return null;
+    return previous?.term == term ? previous : SearchResults(term, _find);
+  });
+
   late final Effect _watch;
 
   void dispose() => _watch.dispose();
