@@ -25,8 +25,10 @@ and which response may change application state.
 
 ## Guard the write, including invalidation
 
-In a preview, the old future still belongs to its caller. Reject stale writes
-to the shared UI state. Advance the generation on clear as well as on load.
+A listener can synchronously start load B when load A sets `running` to
+true. B's command body then runs first. Allocate each ticket at the public
+call site, before the command notifies any listeners. Advance the generation
+on clear as well as on load.
 
 ```dart
 import 'dart:async';
@@ -37,14 +39,16 @@ final class Preview(final Future<String> Function(String) fetch) {
   int _generation = 0;
   final _text = Signal('');
   Readable<String> get text => _text;
-  late final load = Command(_load);
+  Readable<bool> get loading => _load.running;
+  Readable<Object?> get error => _load.error;
 
-  Future<String> _load(String id) async {
-    final ticket = ++_generation;
+  Future<String> load(String id) => _load(id, ++_generation);
+
+  late final _load = Command((String id, int ticket) async {
     final response = await fetch(id);
     if (ticket == _generation) _text.value = response;
     return response;
-  }
+  });
 
   void clear() {
     _generation++;
@@ -55,17 +59,23 @@ final class Preview(final Future<String> Function(String) fetch) {
 Future<void> main() async {
   final first = Completer<String>();
   final preview = Preview((id) => id == 'a' ? first.future : Future.value('B'));
+  late Future<String> latest;
+  void loadNext() {
+    if (preview.loading.value) latest = preview.load('b');
+  }
+
+  preview.loading.addListener(loadNext);
   final old = preview.load('a');
-  final latest = preview.load('b');
+  preview.loading.removeListener(loadNext);
   await latest;
   assert(preview.text.value == 'B');
-  assert(preview.load.running.value);
+  assert(preview.loading.value);
 
   first.complete('A');
   final response = await old;
   assert(response == 'A');
   assert(preview.text.value == 'B');
-  assert(!preview.load.running.value);
+  assert(!preview.loading.value);
 }
 ```
 

@@ -23,11 +23,15 @@ class SaveButton(final Command<Future<void> Function()> save, {super.key})
     if (save.running.value) return;
     try {
       await save();
-    } on SaveFailed {
+    } catch (error, stack) {
+      if (error is! SaveFailed) {
+        FlutterError.reportError(
+          FlutterErrorDetails(exception: error, stack: stack),
+        );
+      }
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Save failed. Try again.')));
+      const retry = SnackBar(content: Text('Save failed. Try again.'));
+      ScaffoldMessenger.of(context).showSnackBar(retry);
     }
   }
 
@@ -43,10 +47,11 @@ class SaveButton(final Command<Future<void> Function()> save, {super.key})
 }
 ```
 
-Map expected transport failures to the app's domain exception. The handler
-uses the context after awaiting only while mounted. If the message must
-remain on screen while the user edits, render the command's error in a
-persistent status area. The event handler still owns the returned future.
+Map expected transport failures to the app's domain exception. Report
+unexpected failures with their original stack and show a safe retry message.
+Use the context after awaiting only while mounted. If the message must stay
+visible while the user edits, render the command's error in a persistent
+status area. The event handler still owns the returned future.
 
 ## Keep input and rebuild lifetimes separate
 
@@ -67,5 +72,6 @@ persistent status area. The event handler still owns the returned future.
 
 Pump a route with a pending save backed by a `Completer`. Tap once, pump,
 and check that the button is disabled while the text field keeps focus.
-Complete with `SaveFailed` and verify the message and retry path. Repeat
+Complete with `SaveFailed` and verify the message and retry path. For an
+unexpected failure, verify the app's error handler also receives it. Repeat
 after popping the route to check for stale context use.

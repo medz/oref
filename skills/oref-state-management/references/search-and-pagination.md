@@ -16,27 +16,25 @@ typedef Page = ({List<String> titles, int? next});
 typedef Find = Future<Page> Function(String term, int offset);
 
 final class Search(
-  Find find, {
+  final Find _find, {
   Duration delay = const .new(milliseconds: 250),
 }) {
   this {
     _watch = Effect((onCleanup) {
-      final term = _term.value;
-      if (term.isEmpty) {
-        _current.value = null;
-        return;
-      }
-      final results = Results(term, find);
-      _current.value = results;
+      final results = current.value;
+      if (results == null) return;
       final timer = Timer(delay, () => results.loadMore().ignore());
       onCleanup(timer.cancel);
     });
   }
 
   final input = Signal('');
-  late final _term = Computed(() => input.value.trim());
-  final _current = Signal<Results?>(null);
-  Readable<Results?> get current => _current;
+  late final current = Computed<Results?>.withPrevious((previous) {
+    final term = input.value.trim();
+    if (term.isEmpty) return null;
+    return previous?.term == term ? previous : Results(term, _find);
+  });
+
   late final Effect _watch;
 
   void dispose() => _watch.dispose();
@@ -64,6 +62,10 @@ final class Results(final String term, final Find find) {
   }
 }
 ```
+
+Derive the active query separately from the timer. A listener that closes
+the view on a query change can then stop the watcher without interrupting
+timer setup. Whitespace-only edits preserve the current query and cursor.
 
 Observe `current` first, then bind the list and controls to the selected
 `Results`. A derived value such as

@@ -33,8 +33,10 @@ final class NameEditor(final Future<void> Function(String) write) {
     try {
       await save();
       message.value = 'Saved';
-    } on NameUnavailable {
-      message.value = 'Choose another name';
+    } catch (error) {
+      message.value = error is NameUnavailable
+          ? 'Choose another name'
+          : 'Save failed. Try again.';
     }
   }
 }
@@ -74,6 +76,10 @@ void main() {
   );
 }
 ```
+
+Every failure replaces the pending message. The command keeps the original
+exception in `save.error.value` for diagnostics. Report unexpected failures
+through the app's error handler if available.
 
 The message reports the last submission. For a form that must distinguish
 saved and unsaved edits, derive a status from the

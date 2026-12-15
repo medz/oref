@@ -34,15 +34,24 @@ final class OrderTracking(
           report(error, stack);
         },
       );
-      onCleanup(() => unawaited(subscription.cancel().catchError(report)));
+      void cancel() => unawaited(subscription.cancel().catchError(report));
+      if (_disposed) {
+        cancel();
+      } else {
+        onCleanup(cancel);
+      }
     });
   }
 
   final _current = Signal<Tracking?>(null);
   Readable<Tracking?> get current => _current;
   late final Effect _watch;
+  bool _disposed = false;
 
-  void dispose() => _watch.dispose();
+  void dispose() {
+    _disposed = true;
+    _watch.dispose();
+  }
 }
 
 Future<void> main() async {
@@ -77,6 +86,10 @@ Future<void> main() async {
 
 ## Separate cancellation from completion
 
+- The stream factory or `listen` can synchronously dispose the owner during
+  a switch. Cleanup for that run has yet to be installed. Cancel the returned
+  subscription immediately in this case. To test it, dispose the model
+  inside the factory for B and check that neither source retains a listener.
 - Cleanup starts cancellation synchronously. The cancellation future can
   complete later or fail. Pass it to a responsible owner or consume its
   error with a reporting callback as above.
