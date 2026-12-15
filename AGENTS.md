@@ -21,7 +21,7 @@ closed resource RFC without a new explicit direction.
 ## Commands
 
 - `dart pub get`
-- `dart format --output=none --set-exit-if-changed lib test example`
+- `dart format --output=none --set-exit-if-changed lib test example skills`
 - `dart analyze`
 - `dart run skills_lint`
 - `dart test`

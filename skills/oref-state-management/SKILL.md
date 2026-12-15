@@ -30,9 +30,10 @@ public API. Keep the model independent of its UI framework.
 
 ## Choose the relevant reference
 
-Read only the guides needed for the task. Each Dart block is a separate
-example using the public API. For a standalone example with `main`, save
-the block in a Dart package and run `dart run --enable-asserts <file.dart>`.
+Read only the guides needed for the task. The Jaspr guide includes a
+[reusable editor](assets/name_editor.dart). For a standalone example with
+`main`, save the block in a Dart package and run
+`dart run --enable-asserts <file.dart>`.
 
 | Task | Guide |
 | --- | --- |

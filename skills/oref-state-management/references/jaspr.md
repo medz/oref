@@ -8,49 +8,27 @@ context and current value.
 
 ## Bind a client-side form
 
-Create one editor at client startup. Keep input events on the input and
-observe the status in the footer. Submitting with Enter and clicking the
+Copy [name_editor.dart](../assets/name_editor.dart) next to `web/main.dart`.
+It contains the pure Dart `NameEditor` and the `NameUnavailable` exception.
+Use the code below in `web/main.dart`. Submitting with Enter and clicking the
 button reach the same handler.
 
 ```dart
-import 'dart:developer' show log;
+import 'dart:js_interop';
 
 import 'package:jaspr/client.dart';
 import 'package:jaspr/dom.dart';
-import 'package:oref/oref.dart';
 
-final class NameUnavailable() implements Exception;
+import 'name_editor.dart';
 
-final class NameEditor(
-  final Future<void> Function(String) write,
-  final void Function(Object, StackTrace) report,
-) {
-  final name = Signal('');
-  late final save = Command(() => write(name.value.trim()));
-  late final ready = Computed(
-    () => !save.running.value && name.value.trim().isNotEmpty,
-  );
-  final message = Signal('');
-
-  Future<void> submit() async {
-    if (!ready.value) return;
-    message.value = 'Saving…';
-    try {
-      await save();
-      message.value = 'Saved';
-    } on NameUnavailable {
-      message.value = 'Choose another name';
-    } catch (error, stack) {
-      message.value = 'Save failed. Try again.';
-      report(error, stack);
-    }
-  }
-}
+@JS('console.error')
+external void _consoleError(String message, String stack);
 
 void main() {
   final editor = NameEditor((name) async {
     if (name == 'admin') throw NameUnavailable();
-  }, (error, stack) => log('Save failed', error: error, stackTrace: stack));
+    if (name == 'offline') throw StateError('Service unavailable');
+  }, (error, stack) => _consoleError('Save failed: $error', stack.toString()));
   runApp(
     main_([
       form(
@@ -83,10 +61,11 @@ void main() {
 }
 ```
 
-Pass the app's error reporter when constructing the editor. This example
-uses `dart:developer`. Capture the stack in the handler because
-`save.error.value` holds only the exception. A taken name is an expected
-validation result and goes straight to the user.
+The editor catches `NameUnavailable` as a validation result. For any other
+failure it shows a retry message and passes the original error and stack to
+the reporter. Capture the stack in the handler because `save.error.value`
+holds only the exception. This demo writes to the browser console. In an
+app, inject its error reporter and redact sensitive data at that boundary.
 
 The message reports the last submission. For a form that must distinguish
 saved and unsaved edits, derive a status from the
@@ -98,9 +77,9 @@ status in a single footer builder when its parts change together.
 - Run the client entry point through `dart compile js` or the application's
   Jaspr build. In a browser, try empty input, `admin`, and a valid name.
   Verify keyboard submission, focus retention and absence of navigation.
-- Inject a failing writer. Verify that the user sees the retry message and
-  the reporter receives the original error and stack exactly once. A name
-  conflict should produce no report.
+- Submit `offline`. Verify that the user sees the retry message and the
+  browser console receives one error with its stack. Retry with a valid
+  name. Submitting `admin` should produce no console error.
 - Keep server-rendered user data scoped to each request. Seed the browser
   instance from the same initial state when hydrating. Register client
   timers and listeners only where their lifetime can be managed.

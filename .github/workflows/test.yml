@@ -17,7 +17,7 @@ jobs:
         with:
           sdk: ${{ matrix.sdk }}
       - run: dart pub get
-      - run: dart format --output=none --set-exit-if-changed lib test example
+      - run: dart format --output=none --set-exit-if-changed lib test example skills
       - run: dart analyze --fatal-infos
       - run: dart run skills_lint
       - run: dart test
