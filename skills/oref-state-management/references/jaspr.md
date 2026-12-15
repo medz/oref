@@ -13,13 +13,18 @@ observe the status in the footer. Submitting with Enter and clicking the
 button reach the same handler.
 
 ```dart
+import 'dart:developer' show log;
+
 import 'package:jaspr/client.dart';
 import 'package:jaspr/dom.dart';
 import 'package:oref/oref.dart';
 
 final class NameUnavailable() implements Exception;
 
-final class NameEditor(final Future<void> Function(String) write) {
+final class NameEditor(
+  final Future<void> Function(String) write,
+  final void Function(Object, StackTrace) report,
+) {
   final name = Signal('');
   late final save = Command(() => write(name.value.trim()));
   late final ready = Computed(
@@ -33,10 +38,11 @@ final class NameEditor(final Future<void> Function(String) write) {
     try {
       await save();
       message.value = 'Saved';
-    } catch (error) {
-      message.value = error is NameUnavailable
-          ? 'Choose another name'
-          : 'Save failed. Try again.';
+    } on NameUnavailable {
+      message.value = 'Choose another name';
+    } catch (error, stack) {
+      message.value = 'Save failed. Try again.';
+      report(error, stack);
     }
   }
 }
@@ -44,7 +50,7 @@ final class NameEditor(final Future<void> Function(String) write) {
 void main() {
   final editor = NameEditor((name) async {
     if (name == 'admin') throw NameUnavailable();
-  });
+  }, (error, stack) => log('Save failed', error: error, stackTrace: stack));
   runApp(
     main_([
       form(
@@ -77,9 +83,10 @@ void main() {
 }
 ```
 
-Every failure replaces the pending message. The command keeps the original
-exception in `save.error.value` for diagnostics. Report unexpected failures
-through the app's error handler if available.
+Pass the app's error reporter when constructing the editor. This example
+uses `dart:developer`. Capture the stack in the handler because
+`save.error.value` holds only the exception. A taken name is an expected
+validation result and goes straight to the user.
 
 The message reports the last submission. For a form that must distinguish
 saved and unsaved edits, derive a status from the
@@ -91,6 +98,9 @@ status in a single footer builder when its parts change together.
 - Run the client entry point through `dart compile js` or the application's
   Jaspr build. In a browser, try empty input, `admin`, and a valid name.
   Verify keyboard submission, focus retention and absence of navigation.
+- Inject a failing writer. Verify that the user sees the retry message and
+  the reporter receives the original error and stack exactly once. A name
+  conflict should produce no report.
 - Keep server-rendered user data scoped to each request. Seed the browser
   instance from the same initial state when hydrating. Register client
   timers and listeners only where their lifetime can be managed.
