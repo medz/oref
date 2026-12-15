@@ -8,7 +8,8 @@
 - Support synchronous effects with cleanup, reusable reactive scopes, batching
   and untracked reads.
 - Construct typed asynchronous operations directly with `Command(fn)` and
-  observe their `running` and `error` state.
+  observe their `running` and `error` state. Report observer failures separately
+  so each call keeps its own result or exception.
 - Include runnable profile, publishing, following and search examples.
 
 This development API replaces the earlier runtime. Oref 2.x integrations,

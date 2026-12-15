@@ -86,6 +86,25 @@ void main() {
   });
 
   test(
+    'a failing view rolls back the optimistic follow before any write',
+    () async {
+      var writes = 0;
+      final session = Following((_, _) async => writes++);
+      final author = session.author('lin', initial: false);
+      final failure = StateError('view');
+      final view = Effect((_) {
+        if (author.following.value) throw failure;
+      });
+      addTearDown(view.dispose);
+
+      await expectLater(author.toggle(), throwsA(same(failure)));
+      expect(writes, 0);
+      expect(author.following.value, isFalse);
+      expect(author.saving.value, isFalse);
+    },
+  );
+
+  test(
     'search debounces, isolates late pages and retries the same cursor',
     () async {
       final old = Completer<Page>();

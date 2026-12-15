@@ -1,3 +1,5 @@
+import 'dart:async' show Zone;
+
 import 'effects.dart';
 import 'values.dart';
 
@@ -28,22 +30,28 @@ final class Command<F extends Function>(final F _body) {
   Future<R> run<R>(Future<R> Function(F body) invoke) async {
     final invocation = ++_latest;
     _active++;
+    _publishState(invocation);
     Object? failure;
     try {
-      batch(() {
-        _error.value = null;
-        _running.value = true;
-      });
       return await untracked(() => invoke(_body));
     } catch (error) {
       failure = error;
       rethrow;
     } finally {
       _active--;
+      _publishState(invocation, failure);
+    }
+  }
+
+  // A failing observer must neither prevent the call nor replace its outcome.
+  void _publishState(int invocation, [Object? failure]) {
+    try {
       batch(() {
         if (invocation == _latest) _error.value = failure;
-        if (_active == 0) _running.value = false;
+        _running.value = _active != 0;
       });
+    } catch (error, stack) {
+      Zone.current.handleUncaughtError(error, stack);
     }
   }
 }

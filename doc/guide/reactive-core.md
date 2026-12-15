@@ -112,6 +112,11 @@ Keep that object on the business model so every caller observes the same state.
   calls have settled, including calls started by listeners.
 - `error.value` clears when a call starts. Only the newest invocation may set it.
   Each caller still receives its own result or exception through a Future.
+- Listener failures go to `Listenable.onError` as usual. If an observer error
+  escapes while the command flushes its state updates, Oref reports it to
+  the current zone's uncaught error handler. The command keeps its own
+  outcome, but an unhandled error can still terminate a Dart program.
+  An outer `batch` that defers the flush retains its normal error behavior.
 - The invocation runs untracked. Oref leaves request cancellation, writes to
   application state, and duplicate-tap policy to the business model.
 - `run((fn) => fn(...))` works with named, optional and positional parameters.

@@ -20,8 +20,8 @@ final class AuthorFollow(
 
   late final _toggle = Command(() async {
     final before = _following.value;
-    _following.value = !before;
     try {
+      _following.value = !before;
       await write(!before);
     } catch (_) {
       _following.value = before;

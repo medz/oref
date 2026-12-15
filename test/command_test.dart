@@ -49,6 +49,38 @@ void main() {
   );
 
   test(
+    'throwing observers cannot prevent a call or replace its outcome',
+    () async {
+      final start = StateError('start');
+      final finish = StateError('finish');
+      final failure = StateError('request');
+      final load = Command((bool fail) async {
+        if (fail) throw failure;
+        return 7;
+      });
+      void observe() => throw load.running.value ? start : finish;
+      load.running.addListener(observe);
+      addTearDown(() => load.running.removeListener(observe));
+      final outcomes = <Object>[];
+      final reported = <Object>[];
+      await runZonedGuarded(() async {
+        for (final fail in [false, true]) {
+          try {
+            outcomes.add(await load(fail));
+          } catch (error) {
+            outcomes.add(error);
+          }
+        }
+      }, (error, _) => reported.add(error));
+
+      expect(outcomes, [7, failure]);
+      expect(reported, [start, finish, start, finish]);
+      expect(load.error.value, same(failure));
+      expect(load.running.value, isFalse);
+    },
+  );
+
+  test(
     'overlapping requests keep their own futures and only the newest error',
     () async {
       final a = Completer<int>(), b = Completer<int>();

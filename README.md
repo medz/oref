@@ -126,10 +126,10 @@ All four programs run locally without credentials.
   reads on its current branch.
 - **Effects** run immediately and again when their dependencies change. Call
   `dispose()` to stop one effect or group several in a `ReactiveScope`.
-- **Commands** expose `running` and `error` as read-only values. Each call
-  returns its own future. Call commands with up to two required positional
-  arguments directly. For named arguments, use `run` or share a typed `call`
-  extension as in the [publishing example](example/publish.dart).
+- **Commands** expose `running` and `error` as read-only values. Listener
+  failures leave each call's result or exception intact. Direct calls support
+  up to two required positional arguments. For named arguments, use `run` or
+  share a typed `call` extension as in the [publishing example](example/publish.dart).
 
 The [core guide](doc/guide/reactive-core.md) covers batching, cleanup,
 overlapping requests and why tracking stops at the first `await`.
