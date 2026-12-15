@@ -1,73 +1,107 @@
-[![Oref testing](https://github.com/medz/oref/actions/workflows/test.yml/badge.svg)](https://github.com/medz/oref/actions/workflows/test.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
 # Oref
 
-Object-shaped reactive primitives for Dart and Flutter, built on
-[alien_signals](https://github.com/medz/alien-signals-dart).
+Oref is a pure Dart library for reactive values and observable async operations.
+It uses [alien_signals](https://pub.dev/packages/alien_signals) for tracking
+and [listen](https://pub.dev/packages/listen) for `ValueListenable` interoperability.
 
-This is the core-only Oref 3 development API, not a published stable release.
-It replaces the old 2.x implementation rather than providing a compatibility
-layer. Flutter integration and upper-level state APIs are not implemented yet.
-See [design issue #47](https://github.com/medz/oref/issues/47).
+This checkout contains the **Oref 3 development API**. Use Dart 3.13 or newer
+and a path dependency to try it before release.
 
-## Core API
+## An editor that keeps unsaved changes
 
 ```dart
 import 'package:oref/oref.dart';
 
-final count = Signal(0);
-final doubled = Computed(() => count.value * 2);
-Readable<int> value = doubled;
+class BioEditor(String initial, final Future<void> Function(String) update) {
+  final bio = Signal(initial);
+  final _saved = Signal(initial);
 
-final scope = ReactiveScope();
-scope.run(() {
-  Effect((onCleanup) {
-    print(value.value);
-    onCleanup(() => print('Clean up this run'));
+  late final canSave = Computed(
+    () => !save.running.value && bio.value.trim() != _saved.value,
+  );
+
+  late final save = command(() async {
+    final submitted = bio.value.trim();
+    await update(submitted);
+    _saved.value = submitted;
   });
-});
-
-batch(() {
-  count.value = 1;
-  count.value = 2;
-});
-
-print(untracked(() => doubled.value));
-scope.dispose();
+}
 ```
 
-- `Readable<T>` exposes a tracked `.value` getter.
-- `Signal<T>` adds a `.value` setter; comparison follows upstream `identical`.
-- `Computed<T>` is lazy and cached. `Computed.withPrevious` exposes the last
-  successful value when needed.
-- `Effect` runs synchronously on creation, then on dependency changes.
-  `onCleanup` registrations run in reverse order before reruns and disposal.
-- `ReactiveScope.run` groups synchronously created effects and nested scopes.
-  The scope itself does not reactively rerun.
-- `batch` and `untracked` are synchronous boundaries, not async transactions.
+The editor snapshots the submitted text. If the user keeps typing while the
+request runs, the newer edit stays in the field and enables the next save.
 
-Tracking, caching, propagation, and the effect queue remain in `alien_signals`.
-There is no custom notification API, second graph, independent owner context,
-or Zone-based error policy. Read the [core guide](docs/guide/reactive-core.md)
-for cleanup errors, setup failure, nesting, and `await` boundaries.
+```dart
+final editor = BioEditor('Reader', (text) async => print('Saved $text'));
+final view = Effect((_) => print('Save enabled: ${editor.canSave.value}'));
 
-## Development
+try {
+  editor.bio.value = 'Writer';
+  await editor.save();
+} finally {
+  view.dispose();
+}
+```
 
-Requires Dart 3.13+. To work with this unpublished version, use this checkout as
-a local path dependency or run its example directly:
+## Run the examples
 
 ```sh
 dart pub get
-dart analyze
-dart test
 dart run example/oref_example.dart
+dart run example/publish.dart
+dart run example/follow.dart
+dart run example/search.dart
 ```
 
-The old hooks, collection wrappers, async utilities, Flutter adapters, analyzer
-plugin, and DevTools extension have been removed. No replacement resource APIs
-or widget builders are included in this core implementation.
+| Business code | What to look for |
+| --- | --- |
+| [Profile editor](example/oref_example.dart) | Keep a new edit during save and use a native `ValueListenable<bool>` for the button. |
+| [Article publishing](example/publish.dart) | Call `editor.publish('123', channel: 'tech')`, handle HTTP 412, refresh and retry on a local server. |
+| [Following an author](example/follow.dart) | Share one optimistic change between list and detail, roll back offline and suppress a second tap. |
+| [Article search](example/search.dart) | Debounce typing, isolate late results and paginate without duplicate reads. |
 
-## License
+The examples run without credentials. Only publishing opens a socket, on a
+temporary loopback port. The [example guide](example/README.md) includes the
+expected results in Chinese.
 
-MIT. See [LICENSE](LICENSE).
+## Commands
+
+Wrap an async function once. A command tracks `running` and `error` and returns
+the original operation's result or exception to its caller. Use direct calls
+for zero, one or two required positional arguments.
+
+```dart
+final archive = command((int id) async => 'Archived $id');
+await archive(42);
+```
+
+For arbitrary signatures, `run` supplies the original typed function, including
+its named arguments and defaults.
+
+```dart
+final publish = command((String id, {required String channel}) async {
+  return '$channel/$id';
+});
+final path = await publish.run((send) => send('123', channel: 'tech'));
+```
+
+The publishing example supplies a typed `call` extension for its recurring
+signature. Dart cannot automatically forward arbitrary named parameters.
+Oref adds no members to `Function` and uses no code generation.
+
+## Flutter
+
+`Readable<T>` implements `ValueListenable<T>` from `package:listen`. On Flutter
+versions that share this interface (verified on Flutter 3.50.3), pass computed
+values and command state directly to Flutter widgets.
+
+```dart
+ValueListenableBuilder(
+  valueListenable: editor.canSave,
+  builder: (context, enabled, child) => Text(enabled ? 'Save' : 'Save disabled'),
+)
+```
+
+The [core guide](doc/guide/reactive-core.md) covers subscriptions, cleanup,
+batching, asynchronous boundaries and overlapping calls. See [MIT](LICENSE)
+for the license.

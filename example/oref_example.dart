@@ -1,24 +1,54 @@
+import 'package:listen/listen.dart';
 import 'package:oref/oref.dart';
 
-void main() {
-  final count = Signal(0);
-  final doubled = Computed(() => count.value * 2);
-  final scope = ReactiveScope();
+typedef Profile = ({String name, String bio});
 
-  try {
-    scope.run(() {
-      Effect((onCleanup) {
-        print('Count: ${count.value}; doubled: ${doubled.value}');
-        onCleanup(() => print('Clean up this run'));
-      });
-    });
+final class ProfileEditor(
+  Profile initial,
+  final Future<Profile> Function(Profile) update,
+) {
+  final name = Signal(initial.name);
+  final bio = Signal(initial.bio);
+  final _saved = Signal(initial);
 
-    batch(() {
-      count.value = 1;
-      count.value = 2;
-    });
-    print('Snapshot: ${untracked(() => doubled.value)}');
-  } finally {
-    scope.dispose();
-  }
+  late final draft = Computed(
+    () => (name: name.value.trim(), bio: bio.value.trim()),
+  );
+
+  late final canSave = Computed(
+    () =>
+        !save.running.value &&
+        draft.value.name.isNotEmpty &&
+        draft.value != _saved.value,
+  );
+
+  late final save = command(() async {
+    final submitted = draft.value;
+    if (submitted.name.isEmpty) throw ArgumentError('Enter a name');
+    // Keep edits typed during the request. Only advance the saved snapshot.
+    _saved.value = await update(submitted);
+  });
+}
+
+Future<void> main() async {
+  var stored = (name: 'Lin', bio: 'Reader');
+  final editor = ProfileEditor(stored, (changes) async => stored = changes);
+  final ValueListenable<bool> enabled = editor.canSave;
+  void render() =>
+      print('Save button ${enabled.value ? "enabled" : "disabled"}');
+
+  enabled.addListener(render);
+  render();
+  batch(() {
+    editor.name.value = ' Lin Chen ';
+    editor.bio.value = 'Writer';
+  });
+  final saving = editor.save();
+  editor.bio.value = 'Editor';
+  await saving;
+  print('Saved ${stored.bio}, still editing ${editor.bio.value}');
+
+  await editor.save();
+  print('Saved ${stored.name}, ${stored.bio}');
+  enabled.removeListener(render);
 }
