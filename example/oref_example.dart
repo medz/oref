@@ -15,12 +15,11 @@ final class ProfileEditor(
     () => (name: name.value.trim(), bio: bio.value.trim()),
   );
 
-  late final canSave = Computed(
-    () =>
-        !save.running.value &&
-        draft.value.name.isNotEmpty &&
-        draft.value != _saved.value,
-  );
+  late final canSave = Computed(() {
+    if (save.running.value) return false;
+    final current = draft.value;
+    return current.name.isNotEmpty && current != _saved.value;
+  });
 
   late final save = Command(() async {
     final submitted = draft.value;

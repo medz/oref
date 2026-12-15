@@ -18,7 +18,7 @@ void main() {
       final sent = <Profile>[];
       final editor = ProfileEditor((name: 'Lin', bio: 'Reader'), (draft) {
         sent.add(draft);
-        return sent.length == 1 ? ack.future : .value(draft);
+        return sent.length == 1 ? ack.future : Future.value(draft);
       });
       editor.bio.value = ' Writer ';
       final first = editor.save();

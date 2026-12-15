@@ -10,7 +10,7 @@ Import `package:oref/oref.dart` from a Dart package. The runtime depends on
 final quantity = Signal(1);
 final unitPrice = Signal(2500);
 final total = Computed(() => quantity.value * unitPrice.value);
-final Readable<bool> freeShipping = Computed(() => total.value >= 9900);
+final freeShipping = Computed(() => total.value >= 9900);
 
 batch(() {
   quantity.value = 4;

@@ -28,7 +28,7 @@ final class ArticleEditor(final NewsroomClient api) {
 
   // Detail and list views keep their original reference across refreshes.
   Readable<Article> _accept(Article article) {
-    final slot = _drafts.putIfAbsent(article.id, () => .new(article));
+    final slot = _drafts[article.id] ??= Signal(article);
     if (article.revision > slot.value.revision) slot.value = article;
     return slot;
   }

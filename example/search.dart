@@ -10,7 +10,7 @@ final class ArticleSearch(
   Duration debounce = const .new(milliseconds: 300),
 }) {
   this {
-    _watch = .new((onCleanup) {
+    _watch = Effect((onCleanup) {
       final term = keyword.value.trim();
       if (term.isEmpty) {
         _current.value = null;

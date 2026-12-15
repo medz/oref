@@ -22,11 +22,10 @@ dart run example/publish.dart
 只监听回环地址的随机端口，退出时关闭。另一位编辑修改标题后，用 v1 发布会收到
 HTTP 412。重新加载 v2 再发布，原来订阅的文章会更新为 v3。
 
-编辑器用普通 Dart 方法 `_publish` 实现业务逻辑，`Command(_publish)` 会推断完整签名。
-如果字段已经声明了类型，也可以使用点简写。
+编辑器用普通 Dart 方法 `_publish` 实现业务逻辑。Dart 会从方法推断完整签名。
 
 ```dart
-late final Command<Publication<Article>> publish = .new(_publish);
+late final publish = Command(_publish);
 ```
 
 页面可以直接观察执行状态。

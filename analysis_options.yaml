@@ -15,3 +15,7 @@ linter:
 
 plugins:
   prefer_shorthands: 0.5.0
+
+prefer_shorthands:
+  # Keep inferred declarations short, e.g. final save = Command(api.save).
+  convert_implicit_declaration: false

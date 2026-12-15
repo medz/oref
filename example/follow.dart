@@ -7,7 +7,7 @@ final class Following(final SetFollowing write) {
   final _authors = <String, AuthorFollow>{};
 
   AuthorFollow author(String id, {required bool initial}) =>
-      _authors.putIfAbsent(id, () => .new(initial, (next) => write(id, next)));
+      _authors[id] ??= AuthorFollow(initial, (next) => write(id, next));
 }
 
 final class AuthorFollow(

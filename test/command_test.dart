@@ -8,9 +8,7 @@ void main() {
   test(
     'direct calls and arbitrary signatures preserve typed results and defaults',
     () async {
-      final Command<Future<int> Function(int)> increment = .new(
-        (n) async => n + 1,
-      );
+      final increment = Command((int n) async => n + 1);
       final move = Command((String id, int to) async => (id, to));
       final send = Command(
         (String id, {required String channel, bool notify = true}) async =>

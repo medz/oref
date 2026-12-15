@@ -56,9 +56,9 @@ final class LocalNewsroom._(final HttpServer _server) {
   }
 
   static Future<LocalNewsroom> start() async =>
-      ._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+      LocalNewsroom._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
 
-  late final client = NewsroomClient(.http('127.0.0.1:${_server.port}', '/'));
+  final client = NewsroomClient(.http('127.0.0.1:${_server.port}', '/'));
   final notifications = <String>[];
   var _revision = 1;
   var _title = 'Dart at the edge';
