@@ -48,7 +48,7 @@ void main() {
   });
 }
 
-final class _Status implements listen.ValueListenable<SaveStatus> {
+final class _Status() implements listen.ValueListenable<SaveStatus> {
   final listeners = <VoidCallback>[];
 
   @override
