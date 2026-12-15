@@ -1,31 +1,15 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.buildlog/
-.history
-.svn/
-migrate_working_dir/
-
-# IntelliJ related
-*.iml
-*.ipr
-*.iws
-.idea/
-
-# Flutter/Dart/Pub related
-# Libraries should not include pubspec.lock, per https://dart.dev/guides/libraries/private-files#pubspeclock.
-/pubspec.lock
-**/doc/api/
+# Dart package and local build output
 .dart_tool/
-.flutter-plugins
-.flutter-plugins-dependencies
+.pub/
+.pub-cache/
+/pubspec.lock
+/doc/api/
 build/
+coverage/
 
-# Docs (VitePress)
-docs/node_modules/
-docs/.vitepress/dist/
-docs/.vitepress/cache/
+# Local tools and editors
+.idea/
+*.iml
+*.log
+.DS_Store
+.local/

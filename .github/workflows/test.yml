@@ -1,9 +1,12 @@
-name: Test
+name: Dart
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
-  core:
+  verify:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -15,19 +18,11 @@ jobs:
           sdk: ${{ matrix.sdk }}
       - run: dart pub get
       - run: dart format --output=none --set-exit-if-changed lib test example
-      - run: dart analyze
+      - run: dart analyze --fatal-infos
       - run: dart test
-      - run: dart run example/oref_example.dart
+      - name: Run the examples
+        run: |
+          for example in example/*.dart; do
+            dart run "$example"
+          done
       - run: dart pub publish --dry-run
-
-  docs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-      - run: bun install --frozen-lockfile
-        working-directory: docs
-      - run: bun run docs:build
-        working-directory: docs

@@ -1,13 +1,13 @@
 name: oref
-description: Object-shaped reactive primitives for Dart and Flutter, built on alien_signals.
-version: 3.0.0-dev.0
+description: Reactive values and observable, type-safe asynchronous commands for Dart, interoperable with ValueListenable.
+version: 3.0.0-dev.1
 repository: https://github.com/medz/oref
 
 topics:
   - signals
   - reactive
   - state-management
-  - alien-signals
+  - listenable
 
 funding:
   - https://github.com/sponsors/medz
@@ -17,7 +17,8 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  alien_signals: ^2.3.5
+  alien_signals: ^2.5.2
+  listen: ^1.0.1
 
 dev_dependencies:
   lints: ^6.1.0

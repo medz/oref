@@ -1,7 +1,6 @@
-/// Object-shaped reactive primitives backed by alien_signals.
-///
-/// This is the core-only Oref 3 development API. Flutter integration and
-/// upper-level state APIs are not part of this implementation.
+/// Observable Dart values, synchronous effects and typed asynchronous commands.
 library;
 
-export 'src/core/primitives.dart';
+export 'src/command.dart';
+export 'src/effects.dart';
+export 'src/values.dart';

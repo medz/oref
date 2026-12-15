@@ -2,19 +2,19 @@
 
 ## Current scope
 
-Oref 3 is a core-only development implementation over alien_signals 2.3.5.
+Oref 3 is a pure Dart package over alien_signals and listen, with observable
+values, synchronous effects and typed async commands.
 The old 2.x runtime, Flutter integration, hooks, collections, async utilities,
 analyzer plugin, and DevTools extension are removed. Do not restore them or the
-closed resource RFC without a new explicit direction. See design issue #47.
+closed resource RFC without a new explicit direction.
 
 ## Structure
 
-- `lib/oref.dart`: public core entry point.
-- `lib/src/core/`: object-shaped primitives and synchronous boundaries.
-- `test/`: semantic and regression tests against the actual substrate.
-- `example/oref_example.dart`: runnable core example.
-- `docs/`: VitePress guide and retained site theme/branding.
-- `skills/oref/`: installation guidance for agents using this API.
+- `lib/oref.dart` is the public entry point.
+- `lib/src/` contains values, listener interop, effects, scopes and commands.
+- `test/` exercises the public API and example workflows.
+- `example/` contains runnable business examples and a loopback HTTP fixture.
+- `doc/guide/reactive-core.md` documents semantics and limitations.
 
 ## Commands
 
@@ -23,8 +23,10 @@ closed resource RFC without a new explicit direction. See design issue #47.
 - `dart analyze`
 - `dart test`
 - `dart run example/oref_example.dart`
+- `dart run example/publish.dart`
+- `dart run example/follow.dart`
+- `dart run example/search.dart`
 - `dart pub publish --dry-run` (validation only, never publish without approval)
-- `cd docs && bun install --frozen-lockfile && bun run docs:build`
 
 ## Architecture
 

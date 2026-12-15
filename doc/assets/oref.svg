@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-labelledby="title">
+  <title id="title">Oref</title>
+  <defs>
+    <clipPath id="frame"><rect width="1200" height="300" rx="22"/></clipPath>
+    <radialGradient id="sky" cx="76%" cy="53%" r="65%">
+      <stop stop-color="#095653"/>
+      <stop offset=".58" stop-color="#073b3b"/>
+      <stop offset="1" stop-color="#06272c"/>
+    </radialGradient>
+    <linearGradient id="trail">
+      <stop stop-color="#28debb" stop-opacity="0"/>
+      <stop offset="1" stop-color="#5ff5ce"/>
+    </linearGradient>
+    <linearGradient id="coat" x1="0" y1=".55" x2=".94" y2=".35">
+      <stop stop-color="#50e1c1"/>
+      <stop offset=".56" stop-color="#a3f6db"/>
+      <stop offset="1" stop-color="#f1fff2"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1" fill="#9df7d9" opacity=".16"/>
+    </pattern>
+    <path id="star" d="M0-13Q1-1 13 0Q1 1 0 13Q-1 1-13 0Q-1-1 0-13Z"/>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="300" fill="url(#sky)"/>
+    <rect width="1200" height="300" fill="url(#dots)"/>
+
+    <!-- The wordmark uses outlines so it renders without a web font. -->
+    <g fill="#f3fff7" fill-rule="evenodd" transform="translate(80 76)">
+      <path d="M73 0C115 0 146 31 146 74S115 148 73 148S0 117 0 74S31 0 73 0ZM73 28C49 28 31 47 31 74S49 120 73 120S115 101 115 74S97 28 73 28Z"/>
+      <path d="M162 145V40H190V59Q200 37 229 39V68C206 65 191 76 191 100V145Z"/>
+      <path d="M341 101H262C265 117 275 126 292 126Q311 126 321 113L338 128Q322 148 291 148C256 148 233 125 233 93C233 61 256 37 288 37C323 37 344 62 341 101ZM262 82H313Q310 59 288 59Q267 59 262 82Z"/>
+      <path d="M364 145V64H348V40H364V36C364 12 378-3 405-3Q416-3 425 0L421 24Q416 22 409 22C399 22 393 27 393 37V40H421V64H393V145Z"/>
+    </g>
+
+    <!-- Signal paths. -->
+    <g fill="none" stroke="#72ebcb" opacity=".22">
+      <circle cx="878" cy="150" r="194"/>
+      <circle cx="878" cy="150" r="257"/>
+      <circle cx="878" cy="150" r="318" stroke-dasharray="2 7"/>
+    </g>
+    <g fill="none" stroke="url(#trail)" stroke-width="2">
+      <path d="M527 130H627C699 130 697 68 784 68H897"/>
+      <path d="M547 148H645C720 148 723 88 800 88H925"/>
+      <path d="M476 167H662C732 167 748 110 818 110H947"/>
+      <path d="M537 186H682C758 186 777 137 840 137H991"/>
+      <path d="M504 205H678C772 205 782 162 880 162H945"/>
+    </g>
+    <g fill="#74f4cf">
+      <circle cx="626" cy="130" r="5"/>
+      <circle cx="618" cy="205" r="4"/>
+      <circle cx="1117" cy="56" r="4"/>
+      <use href="#star" transform="translate(735 47) scale(.65)"/>
+      <use href="#star" transform="translate(842 246) scale(.78)"/>
+    </g>
+    <g fill="#ffb69d">
+      <circle cx="584" cy="167" r="6"/>
+      <use href="#star" transform="translate(1097 162) scale(1.25)"/>
+    </g>
+
+    <!-- The hare. -->
+    <path fill="#24bca4" d="M807 166Q760 212 703 228L657 267Q650 276 664 276L722 250Q793 241 854 186ZM893 175Q910 216 990 240Q1007 245 1008 236Q1007 230 991 216L933 164Z"/>
+    <path fill="#6edbc3" d="M964 107Q901 93 862 30Q857 17 881 24Q931 37 964 107Z"/>
+    <path fill="url(#coat)" d="M753 153C738 140 743 118 762 119Q772 119 777 130
+      C829 78 879 95 943 108C905 95 862 91 828 52Q819 39 842 40C901 39 940 71 962 94
+      C992 77 1027 87 1046 111L1061 128Q1067 137 1053 144C1039 151 1016 147 995 155
+      L965 172C997 183 1025 194 1050 210Q1069 224 1051 227Q1043 228 1028 222
+      C982 208 951 204 915 201Q887 198 869 179Q839 176 809 189
+      C764 211 732 224 685 224L609 246Q589 249 599 237L658 205Q670 198 690 197Q727 193 753 153Z"/>
+    <path fill="#ffb69d" d="M946 96Q877 85 841 51Q897 54 946 96Z"/>
+    <path fill="#07605b" d="M1013 111a5 5 0 1 1-10 0a5 5 0 1 1 10 0Z"/>
+    <path fill="#073b3b" d="M1058 125L1065 133L1056 132Q1050 127 1058 125Z"/>
+    <path fill="#10ae99" opacity=".55" d="M657 232Q751 208 776 157Q791 123 832 129C807 132 788 151 792 172Q793 192 809 189C764 211 732 224 685 224Z"/>
+  </g>
+</svg>
