@@ -63,7 +63,12 @@ enum _Part() {
   empty,
   items,
   keys,
-  last,
+  last;
+
+  T read<T>(_Collection owner, T value) {
+    owner._parts.read(this, value);
+    return value;
+  }
 }
 
 mixin _Collection {
@@ -72,17 +77,9 @@ mixin _Collection {
   int get _size;
   Object get _source;
 
-  int get length {
-    final n = _size;
-    _parts.read(.length, n);
-    return n;
-  }
+  int get length => _Part.length.read(this, _size);
 
-  bool get isEmpty {
-    final empty = _size == 0;
-    _parts.read(.empty, empty);
-    return empty;
-  }
+  bool get isEmpty => _Part.empty.read(this, _size == 0);
 
   bool get isNotEmpty => !isEmpty;
 
@@ -91,7 +88,7 @@ mixin _Collection {
     _parts.write(.empty, _size == 0);
   }
 
-  void _iterate() => _parts.read(.items, 0);
+  void _iterate([_Part part = .items]) => _parts.read(part, 0);
 }
 
 // Map lookups and Set.lookup observe the stored value, independently of
@@ -168,7 +165,7 @@ final class _View<E>(
 
   @override
   Iterator<E> get iterator {
-    _owner._parts.read(_part, 0);
+    _owner._iterate(_part);
     return _items.iterator;
   }
 }

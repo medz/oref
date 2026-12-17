@@ -52,8 +52,11 @@ final class ReactiveList<E>._(
 
   @override
   E get last {
-    _parts.read(.last, _source.isEmpty ? _missing : _source.last);
-    return _types.wrap(_source.last);
+    if (_source.isEmpty) {
+      _Part.last.read(this, _missing);
+      return _source.last;
+    }
+    return _types.wrap(_Part.last.read(this, _source.last));
   }
 
   @override

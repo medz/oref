@@ -18,6 +18,11 @@ final class User(final int id, final String name) {
   int get hashCode => id.hashCode;
 }
 
+final class Folder() extends Iterable<Folder> {
+  @override
+  Iterator<Folder> get iterator => const <Folder>[].iterator;
+}
+
 void main() {
   test(
     'native list positions survive shifts, replacements and no-op writes',
@@ -247,10 +252,6 @@ void main() {
       staff['a']!.add(User(1, 'A'));
       staff.update('a', (_) => []).add(User(2, 'B'));
       expect(names, ['', 'A', '', 'B']);
-      expect(
-        () => ReactiveMap({'team': <User>[]})['team'],
-        throwsUnsupportedError,
-      );
     },
   );
 
@@ -268,6 +269,12 @@ void main() {
         'a': [child],
       });
       expect(rows['a']!.single, same(child));
+      final folders = {'root': <Folder>[]};
+      expect(() => ReactiveMap(folders)['root'], throwsUnsupportedError);
+      final tree = ReactiveMap(folders, [ReactiveType<Folder>()]);
+      final folder = Folder();
+      tree['root']!.add(folder);
+      expect(tree['root']!.single, same(folder));
       final counts = observe(() => view.length);
       (view.first! as List<Object?>).add(1);
       expect(counts, [1, 2]);

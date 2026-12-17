@@ -3,7 +3,9 @@
 ## Current scope
 
 Oref 3 is a pure Dart package over alien_signals and listen, with observable
-values, synchronous effects and typed async commands.
+values, reactive Dart collections, synchronous effects and typed async commands.
+The 3.x collections implement List, Map and Set directly and share the same
+alien_signals graph as Signal and Computed.
 The old 2.x runtime, Flutter integration, hooks, collections, async utilities,
 analyzer plugin, and DevTools extension are removed. Do not restore them or the
 closed resource RFC without a new explicit direction.
@@ -11,7 +13,7 @@ closed resource RFC without a new explicit direction.
 ## Structure
 
 - `lib/oref.dart` is the public entry point.
-- `lib/src/` contains values, listener interop, effects, scopes and commands.
+- `lib/src/` contains values, collections, listener interop, effects, scopes and commands.
 - `test/` exercises the public API.
 - `example/dart/` contains the CLI programs, shared models and business tests.
 - `example/jaspr/` shares the root Dart workspace with `example/dart/`.
@@ -35,7 +37,8 @@ closed resource RFC without a new explicit direction.
 
 Delegate values, computed caches, dependency tracking, ownership and propagation
 to alien_signals. Do not add a second graph, scheduler, notify API, or independent
-owner/Zone mechanism. Public values use `.value`; lifecycle objects use `.dispose()`.
+owner/Zone mechanism. Public values use `.value`. Collections use native Dart
+reads and mutations. Lifecycle objects use `.dispose()`.
 The Effect cleanup registration adapter and reusable ReactiveScope.run boundaries
 must clearly distinguish their own policies from upstream guarantees.
 

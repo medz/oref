@@ -90,16 +90,19 @@ final class const _Types._(final List<ReactiveType<Object>> hints) {
 
   // Narrow the reified container type by testing candidate arguments, never
   // by sampling elements, parsing type names or walking the collection.
-  _Collection _bind(_Matches matches, _Build build) {
-    if (matches<Never>()) return build<Never>();
-    if (matches<Null>()) return build<Null>();
-    if (!matches<Object>()) {
-      return _nonNull(<T>() => matches<T?>(), <T>() => build<T?>());
-    }
-    return _nonNull(matches, build);
-  }
+  _Collection _bind(_Matches accepts, _Build create, [int depth = 0]) {
+    if (accepts<Never>()) return create<Never>();
+    if (accepts<Null>()) return create<Null>();
+    final nullable = !accepts<Object>();
+    bool matches<T>() => nullable ? accepts<T?>() : accepts<T>();
+    _Collection build<T>() => nullable ? create<T?>() : create<T>();
 
-  _Collection _nonNull(_Matches matches, _Build build) {
+    if (matches<String>()) return build<String>();
+    if (matches<int>()) return build<int>();
+    if (matches<double>()) return build<double>();
+    if (matches<num>()) return build<num>();
+    if (matches<bool>()) return build<bool>();
+
     ReactiveType<Object>? selected;
     for (final hint in hints) {
       if (hint._matches(matches) &&
@@ -107,23 +110,33 @@ final class const _Types._(final List<ReactiveType<Object>> hints) {
         selected = hint;
       }
     }
-    // A hint can refine an inferred interface, but never widen it. This
-    // keeps a shared hint for a base class from erasing a more precise type.
     final hint = selected;
     _Collection resolve<T extends Object>() =>
         hint is ReactiveType<T> ? hint._build(build) : build<T>();
 
-    if (matches<String>()) return build<String>();
-    if (matches<int>()) return build<int>();
-    if (matches<double>()) return build<double>();
-    if (matches<num>()) return build<num>();
-    if (matches<bool>()) return build<bool>();
+    // A custom leaf may itself implement a collection, e.g. Folder extends
+    // Iterable<Folder>. Only expand an interface if the hint accepts even
+    // its bottom type, e.g. List<Never>. A concrete model ends the search.
+    _Collection descend<T extends Object>(_Matches inner, _Build next) {
+      if (hint != null && !hint._includes(ReactiveType<T>())) {
+        return hint._build(build);
+      }
+      // A recursive declaration without a hint has no finite expansion.
+      // This bounds type inference, independently of the depth of the data.
+      if (depth == 32) {
+        throw UnsupportedError(
+          'Supply a ReactiveType for a recursive or deeply nested leaf.',
+        );
+      }
+      return _bind(inner, next, depth + 1);
+    }
+
     if (matches<DateTime>()) return resolve<DateTime>();
     if (matches<Duration>()) return resolve<Duration>();
     if (matches<Uri>()) return resolve<Uri>();
     if (matches<BigInt>()) return resolve<BigInt>();
     if (matches<List<Object?>>()) {
-      return _bind(
+      return descend<List<Never>>(
         <E>() => matches<List<E>>(),
         <E>() => matches<ReactiveList<E>>()
             ? build<ReactiveList<E>>()
@@ -131,7 +144,7 @@ final class const _Types._(final List<ReactiveType<Object>> hints) {
       );
     }
     if (matches<Set<Object?>>()) {
-      return _bind(
+      return descend<Set<Never>>(
         <E>() => matches<Set<E>>(),
         <E>() => matches<ReactiveSet<E>>()
             ? build<ReactiveSet<E>>()
@@ -139,18 +152,19 @@ final class const _Types._(final List<ReactiveType<Object>> hints) {
       );
     }
     if (matches<Map<Object?, Object?>>()) {
-      return _bind(
+      return descend<Map<Never, Never>>(
         <K>() => matches<Map<K, Object?>>(),
         <K>() => _bind(
           <V>() => matches<Map<K, V>>(),
           <V>() => matches<ReactiveMap<K, V>>()
               ? build<ReactiveMap<K, V>>()
               : resolve<Map<K, V>>(),
+          depth + 1,
         ),
       );
     }
     if (matches<Iterable<Object?>>()) {
-      return _bind(
+      return descend<Iterable<Never>>(
         <E>() => matches<Iterable<E>>(),
         <E>() => resolve<Iterable<E>>(),
       );

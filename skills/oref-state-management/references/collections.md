@@ -73,6 +73,10 @@ including nullable forms and nested combinations of the three collections.
 For other nested element or key types, pass a hint for the non-nullable
 type at the root where a shared child is first read. `ReactiveType<User>()`
 covers `User` and `User?`, including empty collections and later insertions.
+For a recursive model such as `Folder extends Iterable<Folder>`, supply
+`ReactiveType<Folder>()` to stop at the model. Inference follows up to 32
+nested type arguments per child. Data depth is independent because each
+child is wrapped on demand.
 A typed read throws `UnsupportedError` if the view cannot satisfy the requested
 type. A direct `ReactiveList<User>()` needs no hint. A child explicitly
 constructed as reactive keeps its identity. A field typed as a concrete
