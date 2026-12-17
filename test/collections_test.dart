@@ -147,6 +147,30 @@ void main() {
     expect(replace(1), [1]);
   });
 
+  test(
+    'readers started at different points during sort see the final order',
+    () {
+      final items = ReactiveList(List.generate(40, (i) => i));
+      final traversals = <List<int>>[];
+      final positions = <List<int>>[];
+      var calls = 0;
+      items.sort((a, b) {
+        // The VM can move a pivot through position 13 between these calls.
+        // Other backends can keep the list sorted throughout.
+        calls++;
+        if (calls == 1 || calls == 10) {
+          traversals.add(observe(() => items.sublist(0)[13]));
+          positions.add(observe(() => items[13]));
+        }
+        return a.compareTo(b);
+      });
+      for (final reads in [traversals, positions]) {
+        expect(reads.first, [13]);
+        expect(reads.last.last, items[13]);
+      }
+    },
+  );
+
   test('map absence, nullable values and key order are separate reads', () {
     final Map<String, int?> prices = ReactiveMap();
     final keys = prices.keys;

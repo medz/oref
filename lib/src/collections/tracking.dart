@@ -19,10 +19,12 @@ final class _Slot<K>(final Map<K, _Slot<K>> _owner, final K _key, Object? value)
 final class _Slots<K>() {
   Map<K, _Slot<K>>? _nodes;
 
-  void read(K key, Object? value) {
-    if (preset.getActiveSub() == null) return;
+  // Return the tracked projection. A native list algorithm can temporarily
+  // expose a different value while the edit is still running.
+  Object? read(K key, Object? value) {
+    if (preset.getActiveSub() == null) return value;
     final nodes = _nodes ??= {};
-    (nodes[key] ??= _Slot(nodes, key, value)).get();
+    return (nodes[key] ??= _Slot(nodes, key, value)).get();
   }
 
   bool observed(K key) => _nodes?.containsKey(key) ?? false;
@@ -88,7 +90,9 @@ mixin _Collection {
     _parts.write(.empty, _size == 0);
   }
 
-  void _iterate([_Part part = .items]) => _parts.read(part, 0);
+  void _iterate([_Part part = .items]) {
+    _parts.read(part, 0);
+  }
 }
 
 // Map lookups and Set.lookup observe the stored value, independently of

@@ -19,7 +19,7 @@ final class ReactiveList<E>._(
       ], _Types(types));
 
   final _positions = _Slots<int>();
-  void Function()? _captureRange;
+  _RangeEdit<E>? _range;
 
   @override
   int get _size => _source.length;
@@ -27,7 +27,7 @@ final class ReactiveList<E>._(
   @override
   void _iterate([_Part part = .items]) {
     super._iterate(part);
-    if (preset.getActiveSub() != null) _captureRange?.call();
+    if (preset.getActiveSub() != null) _range?.traverse();
   }
 
   @override
@@ -46,8 +46,12 @@ final class ReactiveList<E>._(
   @override
   E operator [](int index) {
     if (!_available(index)) return _source[index];
-    final value = _source[index];
-    _positions.read(index, value);
+    return _item(_positions, index, _source[index]);
+  }
+
+  E _item<K>(_Slots<K> slots, K key, E value) {
+    final tracked = slots.read(key, value);
+    if (!identical(tracked, value)) _range?.intermediate();
     return _types.wrap(value);
   }
 
@@ -63,7 +67,7 @@ final class ReactiveList<E>._(
       _Part.last.read(this, _missing);
       return _source.last;
     }
-    return _types.wrap(_Part.last.read(this, _source.last));
+    return _item(_parts, _Part.last, _source.last);
   }
 
   @override
@@ -99,50 +103,30 @@ final class ReactiveList<E>._(
   // no-ops. Pure insertions/removals are detectable from the length alone.
   R _edit<R>(int start, R Function() edit, {int? end}) => batch(() {
     final before = _size;
-    final outer = _captureRange;
-    List<E>? snapshot;
-    if (end != null) {
-      RangeError.checkValidRange(start, end, before);
-      // A generator or comparator can start the first traversal mid-edit.
-      // Capture what that reader sees, including any enclosing edit.
-      void capture() {
-        snapshot ??= _source.sublist(start, end);
-        outer?.call();
-      }
-
-      if (_parts.observed(.items)) {
-        capture();
-      } else {
-        _captureRange = capture;
-      }
+    final outer = _range;
+    final range = end == null ? null : _RangeEdit(_source, start, end, outer);
+    if (range != null) {
+      if (_parts.observed(.items)) range.capture();
+      _range = range;
     }
     try {
       return edit();
     } finally {
-      _captureRange = outer;
+      _range = outer;
       // A throwing edit may have committed a prefix.
       final resized = _size != before;
-      if (resized || end != null) {
-        final until = resized ? max(before, _size) : end!;
+      if (resized || range != null) {
+        final until = resized ? max(before, _size) : range!.end;
         _positions.refreshRange(start, until, _source);
         if (resized) _resized();
         if (until >= _size) {
           _parts.write(.last, _source.isEmpty ? _missing : _source.last);
         }
-        final replaced = snapshot;
-        if (resized || replaced != null && _changed(start, replaced)) {
-          _parts.tick(.items);
-        }
+        if (resized || range!.changed) _parts.tick(.items);
+        range?.finish();
       }
     }
   });
-
-  bool _changed(int start, List<E> previous) {
-    for (var i = 0; i < previous.length; i++) {
-      if (!identical(previous[i], _source[start + i])) return true;
-    }
-    return false;
-  }
 
   @override
   set length(int value) =>
@@ -321,6 +305,53 @@ final class ReactiveList<E>._(
 
   @override
   String toString() => ListBase.listToString(this);
+}
+
+// A native sort can move a pivot, call user code, then restore the original
+// order. Only readers of an intermediate state need an extra dependency.
+// The ordinary position and traversal nodes can then stay silent on a no-op.
+final class _RangeEdit<E>(
+  final List<E> _source,
+  final int _start,
+  final int end,
+  final _RangeEdit<E>? _outer,
+) {
+  this {
+    RangeError.checkValidRange(_start, end, _source.length);
+  }
+
+  List<E>? _snapshot;
+  preset.SignalNode<bool>? _finished;
+
+  void capture() => _snapshot = _source.sublist(_start, end);
+
+  void traverse() {
+    if (_snapshot == null) {
+      capture();
+    } else if (changed) {
+      intermediate();
+    }
+    _outer?.traverse();
+  }
+
+  bool get changed {
+    final before = _snapshot;
+    if (before == null) return false;
+    for (var i = 0; i < before.length; i++) {
+      if (!identical(before[i], _source[_start + i])) return true;
+    }
+    return false;
+  }
+
+  void intermediate() {
+    (_finished ??= preset.SignalNode(
+      flags: .mutable,
+      currentValue: false,
+      pendingValue: false,
+    )).get();
+  }
+
+  void finish() => _finished?.set(true);
 }
 
 // The SDK view also checks length on every lookup. A single index already
