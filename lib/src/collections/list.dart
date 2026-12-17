@@ -101,10 +101,17 @@ final class ReactiveList<E>._(
   // The backing list owns its growth, mutability and error semantics. Only
   // an observed traversal needs a copy of an overwritten range to distinguish
   // no-ops. Pure insertions/removals are detectable from the length alone.
-  R _edit<R>(int start, R Function() edit, {int? end}) => batch(() {
+  R _edit<R>(
+    int start,
+    R Function() edit, {
+    int? end,
+    bool mayReorder = false,
+  }) => batch(() {
     final before = _size;
     final outer = _range;
-    final range = end == null ? null : _RangeEdit(_source, start, end, outer);
+    final range = end == null
+        ? null
+        : _RangeEdit(_source, start, end, outer, mayReorder);
     if (range != null) {
       if (_parts.observed(.items)) range.capture();
       _range = range;
@@ -230,20 +237,20 @@ final class ReactiveList<E>._(
     end: end,
   );
 
+  void _reorder(void Function() edit) =>
+      _edit(0, edit, end: _size, mayReorder: true);
+
   @override
-  void sort([int Function(E, E)? compare]) => _edit(
-    0,
+  void sort([int Function(E, E)? compare]) => _reorder(
     () => _source.sort(
       compare == null
           ? null
           : (a, b) => compare(_types.wrap(a), _types.wrap(b)),
     ),
-    end: _size,
   );
 
   @override
-  void shuffle([Random? random]) =>
-      _edit(0, () => _source.shuffle(random), end: _size);
+  void shuffle([Random? random]) => _reorder(() => _source.shuffle(random));
 
   @override
   bool contains(Object? element) {
@@ -315,6 +322,7 @@ final class _RangeEdit<E>(
   final int _start,
   final int end,
   final _RangeEdit<E>? _outer,
+  final bool _mayReorder,
 ) {
   this {
     RangeError.checkValidRange(_start, end, _source.length);
@@ -326,9 +334,12 @@ final class _RangeEdit<E>(
   void capture() => _snapshot = _source.sublist(_start, end);
 
   void traverse() {
+    // Range copies write each destination once. Any differing contents will
+    // still differ at the end, so lazy inputs only need a single final scan.
+    // Sort and shuffle can restore an earlier value between callbacks.
     if (_snapshot == null) {
       capture();
-    } else if (changed) {
+    } else if (_mayReorder && changed) {
       intermediate();
     }
     _outer?.traverse();

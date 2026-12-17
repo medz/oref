@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:alien_signals/alien_signals.dart' as alien;
 import 'package:oref/oref.dart';
 import 'package:test/test.dart';
@@ -21,6 +23,25 @@ final class User(final int id, final String name) {
 final class Folder() extends Iterable<Folder> {
   @override
   Iterator<Folder> get iterator => const <Folder>[].iterator;
+}
+
+final class CountingList(final List<int> data) extends ListBase<int> {
+  int reads = 0;
+
+  @override
+  int get length => data.length;
+
+  @override
+  set length(int value) => data.length = value;
+
+  @override
+  int operator [](int index) {
+    reads++;
+    return data[index];
+  }
+
+  @override
+  void operator []=(int index, int value) => data[index] = value;
 }
 
 void main() {
@@ -145,6 +166,20 @@ void main() {
 
     expect(replace(2), [1, 2]);
     expect(replace(1), [1]);
+  });
+
+  test('lazy range input avoids a full scan for every first-item lookup', () {
+    int readsFor(int size) {
+      final source = CountingList(.filled(size, 0));
+      final items = ReactiveList<List<int>>([source]).single;
+      final zeros = Iterable.generate(size, (_) => items.indexOf(0));
+      final writer = Effect((_) => items.setRange(0, size, zeros));
+      writer.dispose();
+      return source.reads;
+    }
+
+    // Doubling the input should double the work, even on a no-op copy.
+    expect(readsFor(128), lessThan(3 * readsFor(64)));
   });
 
   test(
