@@ -95,7 +95,12 @@ final class ReactiveList<E>._(
     if (identical(before, value)) return;
     _positions.write(index, value);
     if (index == _size - 1) _parts.write(.last, value);
+    _itemsChanged();
+  }
+
+  void _itemsChanged() {
     _parts.tick(.items);
+    _range?.invalidate();
   }
 
   // The backing list owns its growth, mutability and error semantics. Only
@@ -129,7 +134,7 @@ final class ReactiveList<E>._(
         if (until >= _size) {
           _parts.write(.last, _source.isEmpty ? _missing : _source.last);
         }
-        if (resized || range!.changed) _parts.tick(.items);
+        if (resized || range!.changed) _itemsChanged();
         range?.finish();
       }
     }
@@ -332,6 +337,13 @@ final class _RangeEdit<E>(
   preset.SignalNode<bool>? _finished;
 
   void capture() => _snapshot = _source.sublist(_start, end);
+
+  // A reentrant edit has already notified existing readers. The next reader
+  // needs a fresh baseline, even if the outer edit restores the old contents.
+  void invalidate() {
+    _snapshot = null;
+    _outer?.invalidate();
+  }
 
   void traverse() {
     // Range copies write each destination once. Any differing contents will

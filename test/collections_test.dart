@@ -182,6 +182,21 @@ void main() {
     expect(readsFor(128), lessThan(3 * readsFor(64)));
   });
 
+  test('a reentrant write starts a new baseline for later readers', () {
+    final items = ReactiveList([1]);
+    final before = observe(items.join);
+    late List<String> during;
+    Iterable<int> replacements() sync* {
+      items[0] = 2;
+      during = observe(items.join);
+      yield 1;
+    }
+
+    items.replaceRange(0, 1, replacements());
+    expect(before.last, '1');
+    expect(during, ['2', '1']);
+  });
+
   test(
     'readers started at different points during sort see the final order',
     () {
