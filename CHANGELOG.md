@@ -1,4 +1,4 @@
-## Unreleased
+## 3.1.0
 
 - Add `ReactiveList`, `ReactiveMap` and `ReactiveSet` for in-place Dart
   collection edits. Observe positions, keys, membership and traversal with
