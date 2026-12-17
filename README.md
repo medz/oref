@@ -111,13 +111,17 @@ void main() {
 The constructor copies the outer collection. Nested Dart collections get
 shared reactive views on access. Write through those views so readers see
 each change. For models, try `ReactiveMap({'team': ReactiveList<User>()})`.
-If you already have a `Map<String, List<User>>`, pass a local
-[`ReactiveType<User>` hint](skills/oref-state-management/references/collections.md#nested-collections)
-when wrapping the map.
+If you already have a `Map<String, List<User>>`, supply the model type once
+with `ReactiveMap(teams, [ReactiveType<User>()])`.
 
 Use `Computed(() => items.length)` for a listenable badge or
 `Computed(() => List.unmodifiable(items))` for a shallow snapshot.
 A plain `Signal<List<T>>` still observes replacement by identity.
+
+An index tracks a position. An ID follows an article as it moves. The
+reading list example keeps the order in a list of IDs, looks up titles
+by ID in a map and uses a set to remember which articles you have read.
+Run `dart run example/dart/bin/reading_list.dart` from the repository root.
 
 ## Use the same model in Flutter
 
@@ -148,7 +152,7 @@ or [DartNative](example/dartnative/lib/profile_page.dart). Only the view changes
 
 | Dart workflow | What to watch |
 | --- | --- |
-| [Reading list](example/dart/bin/reading_list.dart) | Track article order, title lookups and read status independently. |
+| [Reading list](#edit-collections-in-place) | Track article order, title lookups and read status independently. |
 | [Profile editor](example/dart/lib/profile.dart) | Save a snapshot while keeping newer edits. |
 | [Article publishing](example/dart/bin/publish.dart) | Handle an HTTP 412 conflict, reload the draft and retry. |
 | [Following an author](example/dart/lib/follow.dart) | Update two views optimistically and roll both back on failure. |
