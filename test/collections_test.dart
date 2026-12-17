@@ -130,6 +130,23 @@ void main() {
     expect(frozen.sort, throwsUnsupportedError);
   });
 
+  test('a traversal started inside a range edit sees the committed result', () {
+    List<int> replace(int next) {
+      final items = ReactiveList([1]);
+      late List<int> seen;
+      Iterable<int> input() sync* {
+        seen = observe(() => items.sublist(0).single);
+        yield next;
+      }
+
+      items.setRange(0, 1, input());
+      return seen;
+    }
+
+    expect(replace(2), [1, 2]);
+    expect(replace(1), [1]);
+  });
+
   test('map absence, nullable values and key order are separate reads', () {
     final Map<String, int?> prices = ReactiveMap();
     final keys = prices.keys;

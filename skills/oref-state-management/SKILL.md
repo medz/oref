@@ -18,8 +18,8 @@ public API. Keep the model independent of its UI framework.
    editor, query or signed-in session. Reuse it across rebuilds.
 2. Put mutable inputs in `Signal`. Derive shared values with a pure
    `Computed`. Read and write through `.value`. Expose `Readable<T>` when
-   callers should only observe a value. For in-place edits, use ordinary
-   Dart operations on a reactive collection.
+   callers should only observe a value. For in-place edits, check whether
+   the resolved package exports the [reactive collections](references/collections.md).
 3. Keep ordinary Dart methods. Wrap an async operation once, for example
    `late final publish = Command(_publish);`. Read `publish.running.value`
    and `publish.error.value`. Await the call and handle its own failure.

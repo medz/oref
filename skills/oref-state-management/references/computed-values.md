@@ -39,8 +39,10 @@ avoid a notification even when an input changed.
 
 ## Publish collections deliberately
 
-Choose [reactive collections](collections.md) when callers edit individual
-entries. Use a signal for a replaceable snapshot.
+For individual edits, use [reactive collections](collections.md) when the
+resolved `package:oref/oref.dart` exports them. With the pub.dev 3.0.0
+release or another build without these exports, use a signal holding a
+replaceable snapshot.
 
 Signal writes and computed results use `identical` for change detection.
 Mutating an existing list or map leaves the reference unchanged. Reassigning

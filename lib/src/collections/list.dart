@@ -19,9 +19,16 @@ final class ReactiveList<E>._(
       ], _Types(types));
 
   final _positions = _Slots<int>();
+  void Function()? _captureRange;
 
   @override
   int get _size => _source.length;
+
+  @override
+  void _iterate([_Part part = .items]) {
+    super._iterate(part);
+    if (preset.getActiveSub() != null) _captureRange?.call();
+  }
 
   @override
   Iterator<E> get iterator {
@@ -92,13 +99,27 @@ final class ReactiveList<E>._(
   // no-ops. Pure insertions/removals are detectable from the length alone.
   R _edit<R>(int start, R Function() edit, {int? end}) => batch(() {
     final before = _size;
-    if (end != null) RangeError.checkValidRange(start, end, before);
-    final replaced = end != null && _parts.observed(.items)
-        ? _source.sublist(start, end)
-        : null;
+    final outer = _captureRange;
+    List<E>? snapshot;
+    if (end != null) {
+      RangeError.checkValidRange(start, end, before);
+      // A generator or comparator can start the first traversal mid-edit.
+      // Capture what that reader sees, including any enclosing edit.
+      void capture() {
+        snapshot ??= _source.sublist(start, end);
+        outer?.call();
+      }
+
+      if (_parts.observed(.items)) {
+        capture();
+      } else {
+        _captureRange = capture;
+      }
+    }
     try {
       return edit();
     } finally {
+      _captureRange = outer;
       // A throwing edit may have committed a prefix.
       final resized = _size != before;
       if (resized || end != null) {
@@ -108,6 +129,7 @@ final class ReactiveList<E>._(
         if (until >= _size) {
           _parts.write(.last, _source.isEmpty ? _missing : _source.last);
         }
+        final replaced = snapshot;
         if (resized || replaced != null && _changed(start, replaced)) {
           _parts.tick(.items);
         }

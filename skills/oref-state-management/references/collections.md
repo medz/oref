@@ -1,7 +1,9 @@
 # Reactive collections
 
-Use this guide when the resolved Oref package exports `ReactiveList`,
-`ReactiveMap` and `ReactiveSet`. In 3.0.0 use a [signal holding a snapshot](computed-values.md#publish-collections-deliberately).
+Check the resolved `package:oref/oref.dart` for `ReactiveList`, `ReactiveMap`
+and `ReactiveSet`. A Git or path dependency can export them while reporting
+the same version as a published package. If the exports are absent, as in
+the pub.dev 3.0.0 release, use a [signal holding a snapshot](computed-values.md#publish-collections-deliberately).
 
 ## Choose the read that matches the question
 
