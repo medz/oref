@@ -58,7 +58,7 @@ void main() {
 | Symptom | First check |
 | --- | --- |
 | Changes appear only after another interaction | Look for an unobserved snapshot, a read after `await` or an [inactive branch](computed-values.md). |
-| A list changes in memory but the UI stays stale | Compare object identity. Publish an immutable replacement. |
+| A list changes in memory but the UI stays stale | For a signal, assign a new snapshot. For a [reactive collection](collections.md), edit through the observed view and consume it inside tracking. |
 | One action renders intermediate state | [Batch](batching-and-tracking.md) the synchronous writes after validation. |
 | An effect fires twice | Check whether a rebuild creates a second owner or an incidental read became a dependency. |
 | A listener fires after navigation | Match each registration to a removal and [dispose owned effects](effects-and-scopes.md). |

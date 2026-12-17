@@ -4,7 +4,7 @@ Run these programs from `example/dart` after [setting up the workspace](../READM
 Each program uses local data. Publishing also starts a short-lived loopback
 HTTP server.
 
-[Cart](#calculate-a-cart-total) · [Profile](#edit-a-profile) · [Publishing](#publish-an-article) · [Following](#follow-an-author) · [Search](#search-articles)
+[Cart](#calculate-a-cart-total) · [Reading list](#filter-a-reading-list) · [Profile](#edit-a-profile) · [Publishing](#publish-an-article) · [Following](#follow-an-author) · [Search](#search-articles)
 
 ## Calculate a cart total
 
@@ -19,6 +19,22 @@ five items at the old price.
 ```text
 Total: $12
 Total: $50
+```
+
+## Filter a reading list
+
+```sh
+dart run bin/reading_list.dart
+```
+
+The [reading list](bin/reading_list.dart) keeps order in a list, titles in a
+map and read IDs in a set. Marking an article as read drops the dependency
+on its title. Editing that title leaves the queue unchanged.
+
+```text
+Unread: Dart streams, Flutter forms
+Unread: Flutter forms
+Unread: Dart isolates, Flutter forms
 ```
 
 ## Edit a profile

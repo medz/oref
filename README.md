@@ -80,6 +80,45 @@ is still unsaved.
 
 </details>
 
+## Edit collections in place
+
+`ReactiveList`, `ReactiveMap` and `ReactiveSet` implement the corresponding
+Dart collection interfaces. Use indexing, iteration and ordinary methods
+directly. A computation subscribes to what it reads.
+
+```dart
+import 'package:oref/oref.dart';
+
+void main() {
+  final folders = ReactiveMap({
+    'inbox': ['A', 'B'],
+    'later': <String>[],
+  });
+  final read = ReactiveSet<String>();
+  final unread = Computed(
+    () => folders['inbox']!.where((id) => !read.contains(id)).length,
+  );
+
+  print(unread.value); // 2
+  folders['later']!.add('C'); // Leaves the inbox computation cached.
+  read.add('A');
+  print(unread.value); // 1
+  folders['inbox']!.addAll(['D', 'E']);
+  print(unread.value); // 3
+}
+```
+
+The constructor copies the outer collection. Nested Dart collections get
+shared reactive views on access. Write through those views so readers see
+each change. For models, try `ReactiveMap({'team': ReactiveList<User>()})`.
+If you already have a `Map<String, List<User>>`, pass a local
+[`ReactiveType<User>` hint](skills/oref-state-management/references/collections.md#nested-collections)
+when wrapping the map.
+
+Use `Computed(() => items.length)` for a listenable badge or
+`Computed(() => List.unmodifiable(items))` for a shallow snapshot.
+A plain `Signal<List<T>>` still observes replacement by identity.
+
 ## Use the same model in Flutter
 
 Every `Readable<T>` implements `ValueListenable<T>` from
@@ -109,6 +148,7 @@ or [DartNative](example/dartnative/lib/profile_page.dart). Only the view changes
 
 | Dart workflow | What to watch |
 | --- | --- |
+| [Reading list](example/dart/bin/reading_list.dart) | Track article order, title lookups and read status independently. |
 | [Profile editor](example/dart/lib/profile.dart) | Save a snapshot while keeping newer edits. |
 | [Article publishing](example/dart/bin/publish.dart) | Handle an HTTP 412 conflict, reload the draft and retry. |
 | [Following an author](example/dart/lib/follow.dart) | Update two views optimistically and roll both back on failure. |

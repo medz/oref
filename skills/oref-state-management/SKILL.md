@@ -2,7 +2,7 @@
 name: oref-state-management
 description: >-
   Build, review and debug Dart state models with package:oref. Use for Oref
-  signals, derived values, effect cleanup, typed async commands, overlapping
+  signals, reactive collections, computed values, effects, async commands, overlapping
   requests and ValueListenable bindings in Flutter, Jaspr or DartNative.
 ---
 
@@ -18,7 +18,8 @@ public API. Keep the model independent of its UI framework.
    editor, query or signed-in session. Reuse it across rebuilds.
 2. Put mutable inputs in `Signal`. Derive shared values with a pure
    `Computed`. Read and write through `.value`. Expose `Readable<T>` when
-   callers should only observe a value.
+   callers should only observe a value. For in-place edits, use ordinary
+   Dart operations on a reactive collection.
 3. Keep ordinary Dart methods. Wrap an async operation once, for example
    `late final publish = Command(_publish);`. Read `publish.running.value`
    and `publish.error.value`. Await the call and handle its own failure.
@@ -38,7 +39,8 @@ Read only the guides needed for the task. The Jaspr guide includes a
 | Task | Guide |
 | --- | --- |
 | Keep a form draft separate from its saved snapshot | [Model ownership and forms](references/modeling-state.md) |
-| Diagnose stale lists, branch changes or cached failures | [Signals and computed values](references/computed-values.md) |
+| Update a list, map or set in place and observe specific rows | [Reactive collections](references/collections.md) |
+| Diagnose stale snapshots, branch changes or cached failures | [Signals and computed values](references/computed-values.md) |
 | Reduce row rebuilds and preserve stable results on a hot path | [Performance](references/performance.md) |
 | Group writes, suppress incidental reads or handle an async boundary | [Batching and tracking](references/batching-and-tracking.md) |
 | Own timers, subscriptions and nested effects | [Effects and scopes](references/effects-and-scopes.md) |

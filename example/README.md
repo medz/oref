@@ -13,12 +13,13 @@ project has its own `pubspec.yaml`.
 
 ## Dart workspace
 
-Dart 3.13 or later runs the core library, the [five CLI examples](dart/README.md)
+Dart 3.13 or later runs the core library, the [six CLI examples](dart/README.md)
 and the Jaspr client. Run these commands from the repository root.
 
 ```sh
 dart pub get
 dart run example/dart/bin/cart.dart
+dart run example/dart/bin/reading_list.dart
 dart run example/dart/bin/profile.dart
 ```
 

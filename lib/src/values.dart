@@ -12,6 +12,7 @@ import 'effects.dart' show untracked;
 abstract interface class Readable<T>() implements ValueListenable<T>;
 
 /// A writable value. Assign a new object to publish a collection change.
+/// For in-place edits use `ReactiveList`, `ReactiveMap` or `ReactiveSet`.
 /// Both signals and computed values use [identical] for change detection.
 sealed class Signal<T> implements Readable<T> {
   factory(T value) = _Signal<T>;

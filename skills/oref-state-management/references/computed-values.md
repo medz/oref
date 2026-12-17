@@ -39,6 +39,9 @@ avoid a notification even when an input changed.
 
 ## Publish collections deliberately
 
+Choose [reactive collections](collections.md) when callers edit individual
+entries. Use a signal for a replaceable snapshot.
+
 Signal writes and computed results use `identical` for change detection.
 Mutating an existing list or map leaves the reference unchanged. Reassigning
 that same instance is silent. Replace only the collection that changed.
