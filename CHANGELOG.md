@@ -1,3 +1,13 @@
+## Unreleased
+
+- Add `ReactiveList`, `ReactiveMap` and `ReactiveSet` for in-place Dart
+  collection edits. Observe positions, keys, membership and traversal with
+  existing effects and computed values. Bulk methods batch their writes.
+- Share lazy views of nested collections. Use a local `ReactiveType<T>` hint
+  for custom nested element types. See the [collection guide](skills/oref-state-management/references/collections.md)
+  and [reading list example](example/dart/bin/reading_list.dart).
+- `Signal` continues to compare replacements by identity.
+
 ## 3.0.0
 
 Oref now runs on Dart 3.13 or later without Flutter or code generation.

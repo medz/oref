@@ -65,7 +65,7 @@ badge separately.
 | --- | --- | --- |
 | Only a boolean changes the view | Compute a boolean or enum directly | One small cached node |
 | A hot field forces an expensive projection on every event | Give the field its own signal, read it only where needed | More writes to coordinate when replacing the entity |
-| A whole list rebuilds for one row | Keep the ordered IDs separate from stable models keyed by ID | Release removed rows when no view needs them |
+| A whole list rebuilds for one row | Separate ordered IDs from stable row models. If Oref exports [reactive collections](collections.md), read a map key or set member per row. Otherwise use a [snapshot](computed-values.md#publish-collections-deliberately) of the IDs. | Release removed rows when no view needs them |
 | A single interaction emits intermediate totals | [Batch](batching-and-tracking.md) related writes | Batching cannot reduce work explicitly performed inside the batch |
 | A high-volume feed overwhelms the UI | Coalesce replaceable snapshots at the source | Preserve every event when order or accounting matters |
 
