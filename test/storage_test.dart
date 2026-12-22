@@ -315,6 +315,28 @@ void main() {
     });
   });
 
+  test('writes accepted before a cache loads apply to it', () async {
+    final storage = MemoryStorage();
+    final first = Notes(storage)..list;
+    first.reads.succeed(0, (
+      items: [note('1', 'A'), note('2', 'B')],
+      next: null,
+    ));
+    await settle();
+    first.dispose();
+
+    final second = Notes(storage);
+    second.pin('1')(true);
+    second.delete('2');
+    await settle();
+    second.pins.succeed(0, null);
+    await settle();
+    second.deletes.succeed(0, null);
+    await settle();
+    expect(second.shown, [note('1', 'A', pinned: true)]);
+    second.dispose();
+  });
+
   test('an object removed while its cache loads stays removed', () async {
     final storage = MemoryStorage();
     final first = Notes(storage)..list;

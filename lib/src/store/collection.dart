@@ -260,7 +260,10 @@ final class Collection<K extends Object, V extends Object>._(
     final entity = _cache!.fromJson(saved);
     final id = _id(entity);
     // A removal during this run counts too, so the object stays away.
-    if (at > (_heardAt[id] ?? 0)) _setServer(id, entity, at);
+    if (at > (_heardAt[id] ?? 0)) {
+      final current = _replay(id, entity, 0);
+      _setServer(id, current, identical(current, entity) ? at : null);
+    }
     return id;
   }
 
@@ -364,10 +367,12 @@ final class Collection<K extends Object, V extends Object>._(
       .where((edit) => edit.id == id && test(edit))
       .fold(entity, (entity, edit) => edit.apply(entity));
 
-  // A settled edit matters only to requests that started before it settled.
+  // A settled edit matters only to requests that started before it settled, and
+  // to a cached copy that is not loaded yet.
   void _forgetEdits() => _edits.removeWhere(
     (edit) =>
         edit.settled != 0 &&
+        (_cache == null || _heardAt.containsKey(edit.id)) &&
         _requests.every((started) => started > edit.settled),
   );
 }
