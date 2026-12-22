@@ -133,6 +133,26 @@ void main() {
     },
   );
 
+  test('a failing observer does not undo an accepted edit', () async {
+    await answer(0, [note('1', 'A')]);
+    final renames = FakeRequests<String, void>();
+    final rename = store.notes.update(
+      (_, String title) => renames(title),
+      (note, String title) => (id: note.id, title: title, pinned: note.pinned),
+      optimistic: false,
+    );
+    store.list.refresh();
+    final result = rename('1')('B');
+    final view = Effect((_) {
+      if (store.notes['1']!.title == 'B') throw StateError('view');
+    });
+    renames.succeed(0, null);
+    await result;
+    view.dispose();
+    await answer(1, [note('1', 'A')]);
+    expect(store.notes['1'], note('1', 'B'));
+  });
+
   test('a replacement shows even when it compares equal', () async {
     var name = 'A';
     final people = store.collection((Person person) => person.id);
