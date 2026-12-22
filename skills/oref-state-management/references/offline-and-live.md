@@ -126,6 +126,8 @@ connectivity.onConnectivityChanged.listen(
   and let the server ignore an id it already has.
 - Mention every queued write in the constructor. An unknown name holds back the
   writes after it. Keep a name while an installed version may have it queued.
+- Pass `fromJson` when an argument is not a plain JSON value, such as a
+  `List<String>` or an object with `toJson`. A missing one fails on the first use.
 - A new object appears in lists after the server accepted it.
 - Put the user id in every key. Pending writes then wait for that account.
 

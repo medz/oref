@@ -18,6 +18,15 @@ final class SlowStorage(final Future<String?> text) implements Storage {
   Future<void> write(String key, String value) async => written.add(value);
 }
 
+final class EmptyStore() extends Store;
+
+final class BrokenStorage() implements Storage {
+  @override
+  String? read(String key) => throw StateError('disk');
+  @override
+  void write(String key, String value) {}
+}
+
 final class Notes(final Storage storage) extends Store {
   final folder = Signal<String?>('inbox');
   final reads = FakeRequests<String, Paged<int, Note>>();
@@ -105,6 +114,74 @@ void main() {
     await settle();
     expect((kept.value, changed.value), (3, 1));
     expect(storage.written, ['1']);
+  });
+
+  test(
+    'a storage that throws at once is reported like a late failure',
+    () async {
+      final errors = <Object>[];
+      Mutation.onError = (error, _) => errors.add(error);
+      final count = Signal(0);
+      await save(BrokenStorage(), count).ready;
+      expect((count.value, errors.length), (0, 1));
+    },
+  );
+
+  test('cached pages keep null items', () async {
+    final storage = MemoryStorage();
+    Pages<String, int, String?> letters(Store store) => store.pages(
+      () => 'all',
+      (_, int? _) async => (items: ['A', null, 'B'], next: null),
+      cache: Cache(
+        storage,
+        'letters',
+        toJson: (item) => item,
+        fromJson: (json) => json as String?,
+      ),
+    );
+    final first = EmptyStore();
+    letters(first);
+    await settle();
+    first.dispose();
+    final second = EmptyStore();
+    expect(letters(second).items, ['A', null, 'B']);
+    second.dispose();
+  });
+
+  test('a queued argument is decoded before and after a restart', () async {
+    final storage = MemoryStorage();
+    final sent = <List<String>>[];
+    (Store, Mutation<List<String>, void> Function(String)) open() {
+      final store = EmptyStore();
+      return (
+        store,
+        store
+            .collection((Note note) => note.id)
+            .update(
+              (_, List<String> tags) async => sent.add(tags),
+              (note, _) => note,
+              name: 'tag',
+              outbox: store.outbox(storage, 'tags', isOffline: (_) => false),
+              fromJson: (json) => (json! as List).cast(),
+            ),
+      );
+    }
+
+    final (first, tag) = open();
+    await settle();
+    await tag('1')(['a']);
+    Store.online.value = false;
+    tag('1')(['b']);
+    await settle();
+    first.dispose();
+    Store.online.value = true;
+    final (second, _) = open();
+    await settle();
+    expect(sent, [
+      ['a'],
+      ['b'],
+    ]);
+    second.dispose();
   });
 
   test('text that does not fit is reported and replaced later', () async {

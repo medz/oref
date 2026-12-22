@@ -30,18 +30,12 @@ final class Saved(
 }) {
   this {
     final initial = untracked(_encode);
-    switch (untracked(() => _storage.read(key))) {
-      case final Future<String?> pending:
-        ready = guardSaved(() async {
-          final text = await pending;
-          if (text != null && untracked(_encode) == initial) _restore(text);
-        }).whenComplete(() => _ready.value = true);
-      case final String? text:
-        ready = guardSaved(() async {
-          if (text != null) _restore(text);
-        });
-        _ready.value = true;
-    }
+    ready = guardSaved(() async {
+      final read = untracked(() => _storage.read(key));
+      // Waits only if it must, so the first frame can show the saved copy.
+      final text = read is Future<String?> ? await read : read;
+      if (text != null && untracked(_encode) == initial) _restore(text);
+    }).whenComplete(() => _ready.value = true);
     Effect((_) {
       if (!_ready.value) return;
       final text = _encode();

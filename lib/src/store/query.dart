@@ -239,14 +239,11 @@ final class Pages<K extends Object, C extends Object, T>._(
 }
 
 Object? Function(List<Paged<C, T>>) _encodePages<C, T>(
-  Object? Function(T item) encode,
+  List<Object?> Function(List<T> items) encode,
 ) =>
     (pages) => [
       for (final (:items, :next) in pages)
-        {
-          'items': [for (final item in items) ?encode(item)],
-          'next': next,
-        },
+        {'items': encode(items), 'next': next},
     ];
 
 List<Paged<C, T>> Function(Object?) _decodePages<C, T>(

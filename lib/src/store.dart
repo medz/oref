@@ -108,7 +108,7 @@ abstract class Store() {
         Cache(:final storage, :final key, :final toJson, :final fromJson) => (
           storage: storage,
           key: key,
-          encode: _encodePages(toJson),
+          encode: _encodePages((items) => items.map(toJson).toList()),
           decode: _decodePages(fromJson),
         ),
       },

@@ -58,7 +58,9 @@ final class Outbox._(
       _send();
     });
     return (id, arg) {
-      final entry = _Waiting(name, id, arg);
+      // Sends what a restart would send, so an argument that JSON cannot
+      // restore fails on its first use.
+      final entry = _Waiting(name, id, jsonDecode(jsonEncode(arg)));
       _update([..._waiting.value, entry]);
       _send();
       return entry.answer.future;
@@ -101,7 +103,8 @@ final class Outbox._(
 }
 
 final class _Waiting(final String name, final Object? id, final Object? arg) {
-  final answer = Completer<Object?>();
+  // Nobody waits for the answer to a restored write that cannot be decoded.
+  final answer = Completer<Object?>()..future.ignore();
 
   Map<String, Object?> toJson() => {'name': name, 'id': id, 'arg': arg};
 }

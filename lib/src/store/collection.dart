@@ -79,18 +79,24 @@ final class Collection<K extends Object, V extends Object>._(
         retries: retries,
         name: name,
       ),
-      _codec(name, _encodePages(_encode), _decodePages(_decode)),
+      _codec(
+        name,
+        _encodePages((ids) => [for (final id in ids) ?_encode(id)]),
+        _decodePages(_decode),
+      ),
     ),
   );
 
   /// Creates objects. The lists of this collection reload after a success,
   /// because only the server knows where the new object belongs.
   ///
-  /// With an [outbox], [name] is required and the draft must be a JSON value.
+  /// With an [outbox], [name] is required and the draft must have a JSON form.
+  /// [fromJson] restores a draft that is not a plain JSON value.
   Mutation<D, V> insert<D>(
     Future<V> Function(D draft) send, {
     String? name,
     Outbox? outbox,
+    D Function(Object? json)? fromJson,
   }) {
     void commit(Object? _, V entity) => _receive(Added(entity));
     if (outbox == null) return .exclusive(send, commit: commit, name: name);
@@ -101,7 +107,7 @@ final class Collection<K extends Object, V extends Object>._(
     );
     final queue = outbox._action(
       name!,
-      (_, draft) => send(draft as D),
+      (_, draft) => send(_restore(draft, fromJson)),
       resumed.run,
     );
     return .parallel(
@@ -119,8 +125,9 @@ final class Collection<K extends Object, V extends Object>._(
   /// server accepted while that answer was on its way stay on top of it.
   ///
   /// With an [outbox], every call is queued instead of dropped while another
-  /// one runs. Then [name] is required, and the id and the argument must be JSON
-  /// values.
+  /// one runs. Then [name] is required, the id must be a JSON value and the
+  /// argument must have a JSON form. [fromJson] restores an argument that is not
+  /// a plain JSON value, such as a typed list or an object with `toJson`.
   Mutation<A, void> Function(K id) update<A>(
     Future<void> Function(K id, A arg) send,
     V Function(V entity, A arg) apply, {
@@ -128,6 +135,7 @@ final class Collection<K extends Object, V extends Object>._(
     bool reload = false,
     String? name,
     Outbox? outbox,
+    A Function(Object? json)? fromJson,
   }) {
     Future<void> edit(K id, A arg, Future<void> Function() send) async {
       await _edit(
@@ -141,7 +149,7 @@ final class Collection<K extends Object, V extends Object>._(
       if (reload) invalidate();
     }
 
-    final queue = _queue(name, outbox, send, edit);
+    final queue = _queue(name, outbox, send, edit, fromJson);
     final mutations = <K, Mutation<A, void>>{};
     return (id) => mutations[id] ??= queue == null
         ? .exclusive((arg) => edit(id, arg, () => send(id, arg)), name: name)
@@ -158,7 +166,7 @@ final class Collection<K extends Object, V extends Object>._(
   }) {
     Future<void> edit(K id, Object? _, Future<void> Function() send) =>
         _edit(_Edit(id, (_) => null, true), send);
-    final queue = _queue(name, outbox, (id, Object? _) => send(id), edit);
+    final queue = _queue(name, outbox, (id, Object? _) => send(id), edit, null);
     return .parallel(
       (id) => edit(id, null, () => queue?.call(id, null) ?? send(id)),
       name: name,
@@ -171,18 +179,26 @@ final class Collection<K extends Object, V extends Object>._(
     Outbox? outbox,
     Future<void> Function(K id, A arg) send,
     Future<void> Function(K id, A arg, Future<void> Function() send) edit,
+    A Function(Object? json)? fromJson,
   ) {
     if (outbox == null) return null;
     final resumed = Mutation<_Waiting, void>.parallel(
-      (entry) => edit(entry.id as K, entry.arg as A, () => entry.answer.future),
+      (entry) => edit(
+        entry.id as K,
+        _restore(entry.arg, fromJson),
+        () => entry.answer.future,
+      ),
       name: name,
     );
     return outbox._action(
       name!,
-      (id, arg) => send(id as K, arg as A) as Future<Object?>,
+      (id, arg) => send(id as K, _restore(arg, fromJson)) as Future<Object?>,
       resumed.run,
     );
   }
+
+  static A _restore<A>(Object? json, A Function(Object? json)? fromJson) =>
+      fromJson == null ? json as A : fromJson(json);
 
   /// Applies the changes that the server sends while [key] is not null.
   Live<Q, Change<K, V>> live<Q extends Object>(

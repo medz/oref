@@ -58,8 +58,9 @@ final class Live<Q extends Object, E>._(
   }
 
   void _reopen(Q key, Object error) {
-    _error.value = error;
+    // An observer of the error can close this, which must stop the timer too.
     _retry = Timer(_backoff(_failures++), () => _open(key));
+    _error.value = error;
   }
 
   void _close() {

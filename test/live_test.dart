@@ -93,6 +93,17 @@ void main() {
     });
   });
 
+  test('an observer that ends the store also ends reconnecting', () {
+    withRoom((async, room) {
+      Effect((_) {
+        if (room.live.error != null) untracked(room.dispose);
+      });
+      room.streams.single.addError('lost');
+      async.elapse(const Duration(minutes: 1));
+      expect(room.streams.length, 1);
+    });
+  });
+
   test('a new key subscribes once and does not reload the new list twice', () {
     withRoom((async, room) {
       room.folder.value = 'archive';
