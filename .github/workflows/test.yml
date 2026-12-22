@@ -16,7 +16,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: ${{ matrix.flutter == 'stable' && '' || matrix.flutter }}
+          flutter-version: ${{ matrix.flutter != 'stable' && matrix.flutter || '' }}
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test example skills
       - run: dart analyze --fatal-infos
