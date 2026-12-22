@@ -146,9 +146,12 @@ class Query<K extends Object, R>._(
         return;
       }
       final at = DateTime.fromMillisecondsSinceEpoch(json['at'] as int);
-      final loaded = (key: key!, data: codec.decode(json['data']), at: at);
-      if (_age(loaded) >= _options.keepFor) return;
-      _loaded.value = _cache[key] = loaded;
+      if (clock.now().difference(at) >= _options.keepFor) return;
+      _loaded.value = _cache[key!] = (
+        key: key,
+        data: codec.decode(json['data']),
+        at: at,
+      );
     },
   );
 

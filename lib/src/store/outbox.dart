@@ -69,8 +69,8 @@ final class Outbox._(
 
   void _update(List<_Waiting> waiting) {
     final text = jsonEncode(waiting);
-    _waiting.value = waiting;
     if (_loaded) _text.write(text);
+    publish(() => _waiting.value = waiting);
   }
 
   Future<void> _send() async {

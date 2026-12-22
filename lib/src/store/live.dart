@@ -9,6 +9,7 @@ final class const Added<K, V>(final V entity) extends Change<K, V>;
 /// The current copy of an object. Pending edits stay on top of it.
 final class const Changed<K, V>(final V entity) extends Change<K, V>;
 
+/// An object that no longer exists. It leaves every list at once.
 final class const Removed<K, V>(final K id) extends Change<K, V>;
 
 /// A subscription that follows a reactive key and reconnects after a break.

@@ -209,6 +209,25 @@ void main() {
     second.dispose();
   });
 
+  test('a failing observer does not lose a waiting write', () async {
+    final failures = <Object>[];
+    late final Notes store;
+    await runZonedGuarded(() async {
+      store = Notes(MemoryStorage())..pin;
+      await settle();
+      store.pin('1')(true);
+      store.pin('2')(true);
+      Effect((_) {
+        if (store.writes.pending == 1) throw StateError('view');
+      });
+      store.pins.succeed(0, null);
+      await settle();
+    }, (error, _) => failures.add(error));
+    expect((failures.length, store.writes.pending), (1, 1));
+    expect(store.pins.received, [('1', true), ('2', true)]);
+    store.dispose();
+  });
+
   test('a write that cannot reach the server is sent again', () {
     fakeAsync((async) {
       final store = Notes(MemoryStorage())..list;
