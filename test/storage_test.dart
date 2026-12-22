@@ -237,6 +237,28 @@ void main() {
     second.dispose();
   });
 
+  test('accepted edits and deletes reach the cache', () async {
+    final storage = MemoryStorage();
+    final first = Notes(storage)..list;
+    first.reads.succeed(0, (
+      items: [note('1', 'A'), note('2', 'B')],
+      next: null,
+    ));
+    await settle();
+    first.pin('1')(true);
+    first.delete('2');
+    await settle();
+    first.pins.succeed(0, null);
+    await settle();
+    first.deletes.succeed(0, null);
+    await settle();
+    first.dispose();
+
+    final second = Notes(storage);
+    expect(second.shown, [note('1', 'A', pinned: true)]);
+    second.dispose();
+  });
+
   test('an object removed while its cache loads stays removed', () async {
     final storage = MemoryStorage();
     final first = Notes(storage)..list;

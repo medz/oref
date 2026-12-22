@@ -12,7 +12,7 @@ final class Collection<K extends Object, V extends Object>._(
   final K Function(V entity) _id,
   final Cache<V>? _cache,
 ) {
-  final _server = <K, V>{};
+  final _server = ReactiveMap<K, V>({});
   final _visible = ReactiveMap<K, V>({});
   final _edits = <_Edit<K, V>>[];
   final _queries = <Query<Object, Object?>>[];
@@ -245,10 +245,8 @@ final class Collection<K extends Object, V extends Object>._(
     _ => null,
   };
 
-  // The visible object is read only to save again after every change. Pending
-  // edits are not saved with it, because the server can still refuse them.
+  // Pending edits are not saved, because the server can still refuse them.
   Object? _encode(K id) {
-    _visible[id];
     final entity = _server[id];
     return entity == null ? null : _cache!.toJson(entity);
   }
