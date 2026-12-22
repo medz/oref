@@ -1,5 +1,5 @@
 name: oref
-description: Reactive state management for Dart with signals, computed values, reactive collections, type-safe async commands and ValueListenable support.
+description: State management for Flutter and Dart. Local, shared and global state, remote data and forms with signals and no code generation.
 version: 4.0.0-dev.1
 repository: https://github.com/medz/oref
 

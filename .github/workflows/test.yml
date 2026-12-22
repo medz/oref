@@ -10,17 +10,18 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        sdk: ['3.13.0', stable]
+        flutter: ['3.50.0', stable]
     steps:
       - uses: actions/checkout@v6
-      - uses: dart-lang/setup-dart@v1
+      - uses: subosito/flutter-action@v2
         with:
-          sdk: ${{ matrix.sdk }}
-      - run: dart pub get
+          channel: stable
+          flutter-version: ${{ matrix.flutter == 'stable' && '' || matrix.flutter }}
+      - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test example skills
       - run: dart analyze --fatal-infos
       - run: dart run skills_lint
-      - run: dart test
+      - run: flutter test --no-pub
       - run: dart test
         working-directory: example/dart
       - name: Run the Dart examples
@@ -38,8 +39,7 @@ jobs:
       matrix:
         project:
           - example/flutter
-          - packages/oref_flutter
-          - packages/oref_flutter/example
+          - example/tasks
           - pilot
     defaults:
       run:

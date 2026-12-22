@@ -2,29 +2,15 @@
 
 Can Oref cover a feature from server request to screen with less code than a
 common alternative? This unpublished package answers with one small app written
-twice. Its library code now lives in `oref` and `oref_flutter`.
+twice. It uses the `oref` package of this repository.
 
 ## The app
 
-Search articles page by page, mark a favorite from the list or the editor,
-rename an article and switch accounts. [Oref](lib/articles/oref_app.dart) and
-[Riverpod](lib/articles/riverpod_app.dart) share the same
-[widgets and API](lib/articles/shared.dart) and pass the same
-[thirteen behavior tests](test/articles_test.dart).
-
-| Problem | Oref pilot |
-| --- | --- |
-| Debounce, late responses, retry | `query(key, fetch, debounce: ...)` |
-| Pagination, one request per page | `pages(key, fetch)`, `loadMore()` |
-| Reusing results until they expire | `cacheFor: ...` |
-| Keeping accounts apart | One `Store` per account, no extra API |
-| Repeat taps, ordered writes | `Mutation.exclusive`, `latest`, `queued` |
-| One article on two pages | `Entities`, `articles.page(fetch)` |
-| Optimistic change and undo | `articles.edit(send, apply: ..., undo: ...)` |
-| Progress and errors per article | One command per ID from `edit` |
-| An older read arriving after a write | Built into `page` and `edit` |
-| Ownership and disposal | `Store`, `StoreProvider` |
-| Rebuilding only what changed | `Watch((context) => ...)` |
+Search articles page by page, mark a favorite, create, rename and delete an
+article through a validated form, and switch accounts.
+[Oref](lib/articles/oref_app.dart) and [Riverpod](lib/articles/riverpod_app.dart)
+share the same [widgets and API](lib/articles/shared.dart) and pass the same
+[fifteen behavior tests](test/articles_test.dart).
 
 ## Result
 
@@ -32,33 +18,22 @@ Lines exclude blanks, comments and the shared widgets.
 
 | | Oref | Riverpod |
 | --- | ---: | ---: |
-| State, stage 1 | 44 | 75 |
-| State, stage 2 | 45 | 122 |
-| State, overlapping reads and writes fixed | 33 | 142 |
-| View, now | 66 | 67 |
-| Total, now | 99 | 209 |
+| State | 37 | 203 |
+| View | 76 | 82 |
+| Total | 113 | 285 |
 
-The saving is in state code. The view code is about the same size. The Oref
-version relies on about 310 lines of library code written for this pilot.
-A Riverpod team could also move its coordination code into a shared helper.
+The saving is in state code. Oref builds in the coordination that the Riverpod
+version writes by hand, with about 730 lines of library code. A Riverpod team
+could move that coordination into shared helpers and close part of the gap.
 
-## Overlapping reads and writes
+The versions differ in three ways that the shared tests do not cover:
 
-A read that overlaps a write to the same article may carry its old state. That
-article keeps its current value and the rest of the page is stored as usual.
-A read that starts after the write replaces it. The whole article is kept, so
-an unrelated change made elsewhere shows up with the next read.
-
-The behavior differs in one tested place. Refreshing and retrying wait for the
-search delay in the Riverpod version and start at once in the Oref version.
+- Refreshing waits for the search delay in the Riverpod version.
+- When a read overlaps an edit, Oref keeps the edit and takes the other new
+  fields. The Riverpod version keeps its whole article.
+- After a create, Oref reloads every page that was loaded. The Riverpod version
+  returns to the first page.
 
 This is one app by one author, who also designed the Oref API. Riverpod code
 generation and experimental mutations were not used. Have a Riverpod user
 review the comparison before publishing it.
-
-## Open questions
-
-- Cached results are per query and only expire by time. A rename does not
-  refresh searches that should gain or lose the article.
-- Articles and their commands are kept until the account changes.
-- `cancel()` ignores a response. It does not abort the request.

@@ -2,24 +2,22 @@
 
 ## Current scope
 
-Oref 3 is a pure Dart package over alien_signals and listen, with observable
-values, reactive Dart collections, synchronous effects and typed async commands.
-The 3.x collections implement List, Map and Set directly and share the same
+Oref 4 is one package for local, shared and global state, remote data and forms,
+built on alien_signals and listen. `ROADMAP.md` holds its scope and decisions.
+`lib/oref.dart` and `lib/testing.dart` must not import Flutter.
+Reactive collections implement List, Map and Set directly and share the same
 alien_signals graph as Signal and Computed.
-The old 2.x runtime, Flutter integration, hooks, collections, async utilities,
-analyzer plugin, and DevTools extension are removed. Do not restore them.
-An application layer (`Store`, `Query`, `Entities`, `Mutation`) and a separate
-`oref_flutter` package follow the direction in `ROADMAP.md`. They do not revive
-the closed resource RFC. Add a primitive only when the pilot app needs it and
-gets shorter.
+The 2.x runtime, hooks, analyzer plugin and DevTools extension are removed. Do
+not restore them. Add a primitive only when the pilot app needs it and gets
+shorter.
 
 ## Structure
 
-- `lib/oref.dart` is the public entry point.
-- `lib/src/` contains values, collections, listener interop, effects, scopes, commands
-  and the application layer.
-- `packages/oref_flutter/` contains the Flutter bindings and their example.
+- `lib/oref.dart`, `lib/flutter.dart` and `lib/testing.dart` are the public libraries.
+- `lib/src/` contains values, collections, effects, mutations, stores and forms.
+- `lib/src/flutter/` contains the widgets.
 - `pilot/` is an unpublished app that tests the application layer against Riverpod.
+- `example/tasks/` shows local, shared and global state in Flutter.
 - `test/` exercises the public API.
 - `example/dart/` contains the CLI programs, shared models and business tests.
 - `example/jaspr/` shares the root Dart workspace with `example/dart/`.
@@ -28,17 +26,17 @@ gets shorter.
 
 ## Commands
 
-- `dart pub get`
+- `flutter pub get`
 - `dart format --output=none --set-exit-if-changed lib test example skills`
 - `dart analyze`
 - `dart run skills_lint`
-- `dart test`
+- `flutter test`
 - `(cd example/dart && dart test)`
 - `dart run example/dart/bin/profile.dart` (see `example/README.md` for all examples)
 - `(cd example/jaspr && dart compile js web/main.dart -o web/main.dart.js)`
 - `(cd example/flutter && flutter pub get && flutter analyze --fatal-infos && flutter test)`
-- `(cd packages/oref_flutter && flutter pub get && flutter analyze --fatal-infos && flutter test)`
-  Repeat in `packages/oref_flutter/example` and `pilot`.
+- `(cd pilot && flutter pub get && flutter analyze --fatal-infos && flutter test)`
+  Repeat in `example/tasks`.
 - `dart pub publish --dry-run` (validation only, never publish without approval)
 
 ## Architecture
