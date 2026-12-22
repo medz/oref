@@ -78,13 +78,8 @@ final class Collection<K extends Object, V extends Object>._(
   /// Creates objects. The lists of this collection reload after a success,
   /// because only the server knows where the new object belongs.
   Mutation<D, V> insert<D>(Future<V> Function(D draft) send) => .exclusive(
-    send,
-    commit: (_, entity) {
-      final id = _id(entity);
-      _readAt[id] = ++_clock;
-      _setServer(id, entity);
-      invalidate();
-    },
+    (draft) => _read(() => send(draft), (entity) => [entity]),
+    commit: (_, _) => invalidate(),
   );
 
   /// Edits objects, with one exclusive mutation per id.
@@ -142,8 +137,7 @@ final class Collection<K extends Object, V extends Object>._(
           final id = _id(entity);
           if ((_readAt[id] ?? 0) > started) continue;
           _readAt[id] = started;
-          // An edit that cannot be applied must not hold back other objects.
-          publish(() => _setServer(id, _replay(id, entity, started)));
+          _setServer(id, _replay(id, entity, started));
         }
       });
       return result;
@@ -159,31 +153,21 @@ final class Collection<K extends Object, V extends Object>._(
     _edits.add(edit);
     try {
       final result = await _send(edit, send);
-      // The server accepted the edit, so a local failure must not deny that.
-      publish(() => _settle(edit, result, started));
+      final entity = result is V
+          ? _replay(edit.id, result, started)
+          : edit.applyTo(_server[edit.id]);
+      edit.settled = ++_clock;
+      // Overlapping requests replay settled edits in the order they settled.
+      _edits
+        ..remove(edit)
+        ..add(edit);
+      // The answer to a write is newer than any read that is still running.
+      if (result is V) _readAt[edit.id] = ++_clock;
+      publish(() => _setServer(edit.id, entity));
     } finally {
       _requests.remove(started);
       _forgetEdits();
     }
-  }
-
-  void _settle(_Edit<K, V> edit, Object? result, int started) {
-    _edits.remove(edit);
-    final V? entity;
-    try {
-      entity = result is V
-          ? _replay(edit.id, result, started)
-          : edit.apply(_server[edit.id]);
-    } catch (_) {
-      _show(edit.id);
-      rethrow;
-    }
-    edit.settled = ++_clock;
-    // Overlapping requests replay settled edits in the order they settled.
-    _edits.add(edit);
-    // The answer to a write is newer than any read that is still running.
-    if (result is V) _readAt[edit.id] = ++_clock;
-    _setServer(edit.id, entity);
   }
 
   // Only a failure up to the server's answer takes the edit back.
@@ -222,7 +206,7 @@ final class Collection<K extends Object, V extends Object>._(
 
   V? _apply(K id, V? entity, bool Function(_Edit<K, V>) test) => _edits
       .where((edit) => edit.id == id && test(edit))
-      .fold(entity, (entity, edit) => edit.apply(entity));
+      .fold(entity, (entity, edit) => edit.applyTo(entity));
 
   // A settled edit matters only to requests that started before it settled.
   void _forgetEdits() => _edits.removeWhere(
@@ -234,11 +218,22 @@ final class Collection<K extends Object, V extends Object>._(
 
 final class _Edit<K, V>(
   final K id,
-  final V? Function(V? entity) apply,
+  final V? Function(V? entity) _apply,
   final bool _optimistic,
 ) {
   /// When the server accepted this edit, or zero until then.
   int settled = 0;
 
   bool get pending => settled == 0 && _optimistic;
+
+  /// Skips and reports an edit that fails, so it cannot hold back other edits
+  /// or the server's copy.
+  V? applyTo(V? entity) {
+    try {
+      return _apply(entity);
+    } catch (error, stack) {
+      Zone.current.handleUncaughtError(error, stack);
+      return entity;
+    }
+  }
 }
