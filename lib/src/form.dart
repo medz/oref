@@ -65,7 +65,8 @@ final class Field<T>(
       _checks?.cancel();
     });
     untracked(() {
-      if (dirty && valid) _checks?.run(next);
+      // An observer may have replaced the value that was just set.
+      if (dirty && valid) _checks?.run(value);
     });
   }
 

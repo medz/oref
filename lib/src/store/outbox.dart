@@ -42,7 +42,10 @@ final class Outbox._(
       restored.forEach(_resume);
     }).whenComplete(() {
       _loaded = true;
-      if (pending != 0) _update(_waiting.value);
+      // Restored writes are in the storage already, or were sent meanwhile.
+      if (_waiting.value.any((entry) => entry.order == 0)) {
+        _update(_waiting.value);
+      }
       _send();
     });
   }

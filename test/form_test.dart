@@ -130,6 +130,19 @@ void main() {
     });
   });
 
+  test('a value corrected by an observer is the one to check', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final user = Field('', check: checks.call);
+      Effect((_) {
+        if (user.value == 'Ann') untracked(() => user.value = 'ann');
+      });
+      user.value = 'Ann';
+      async.elapse(const Duration(seconds: 1));
+      expect(checks.received, ['ann']);
+    });
+  });
+
   test('a submit drops a check that is still running', () {
     fakeAsync((async) {
       final checks = FakeRequests<String, String?>();

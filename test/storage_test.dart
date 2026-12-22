@@ -233,6 +233,17 @@ void main() {
     second.dispose();
   });
 
+  test('a late load does not bring back writes sent meanwhile', () async {
+    const waiting = '[{"name":"pin","id":"1","arg":true}]';
+    final text = Completer<String?>();
+    final storage = SlowStorage(text.future);
+    final store = Notes(storage)..pin;
+    store.dispose();
+    text.complete(waiting);
+    await settle();
+    expect(storage.written, isEmpty);
+  });
+
   test('restored edits stay below newer ones', () async {
     final storage = MemoryStorage();
     final first = Notes(storage)..list;
