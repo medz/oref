@@ -297,19 +297,18 @@ final class Collection<K extends Object, V extends Object>._(
     _edits.insert(later < 0 ? _edits.length : later, edit);
     try {
       final result = await _send(edit, send);
+      _edits.remove(edit);
       final entity = result is V
           ? _replay(edit.id, result, started)
           : edit.apply(_server[edit.id]);
       edit.settled = ++_clock;
       // Overlapping requests replay settled edits in the order they settled.
-      _edits
-        ..remove(edit)
-        ..add(edit);
+      _edits.add(edit);
       // The answer to a write is newer than any read that is still running.
       if (result is V) _readAt[edit.id] = ++_clock;
       // An edit of an object that was never loaded tells nothing about it.
       if (result is V || _server.containsKey(edit.id)) {
-        _setServer(edit.id, entity);
+        publish(() => _setServer(edit.id, entity));
       }
     } finally {
       _requests.remove(started);
@@ -324,7 +323,7 @@ final class Collection<K extends Object, V extends Object>._(
       return await (send() as Future<Object?>);
     } catch (_) {
       _edits.remove(edit);
-      _show(edit.id);
+      publish(() => _show(edit.id));
       rethrow;
     }
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:oref/oref.dart';
 import 'package:oref/testing.dart';
@@ -142,15 +144,38 @@ void main() {
       optimistic: false,
     );
     store.list.refresh();
-    final result = rename('1')('B');
-    final view = Effect((_) {
-      if (store.notes['1']!.title == 'B') throw StateError('view');
-    });
-    renames.succeed(0, null);
-    await result;
-    view.dispose();
+    final failures = <Object>[];
+    await runZonedGuarded(() async {
+      final result = rename('1')('B');
+      final view = Effect((_) {
+        if (store.notes['1']!.title == 'B') throw StateError('view');
+      });
+      renames.succeed(0, null);
+      expect(await result, isA<Committed<void>>());
+      view.dispose();
+    }, (error, _) => failures.add(error));
+    expect(failures, [isStateError]);
     await answer(1, [note('1', 'A')]);
     expect(store.notes['1'], note('1', 'B'));
+  });
+
+  test('an edit that cannot be applied ends with its request', () async {
+    await answer(0, [note('1', 'A')]);
+    final renames = FakeRequests<String, void>();
+    final rename = store.notes.update(
+      (_, String title) => renames(title),
+      (note, String title) => note.pinned
+          ? throw StateError('pinned')
+          : (id: note.id, title: title, pinned: false),
+    );
+    final result = rename('1')('B');
+    store.list.refresh();
+    await answer(1, [note('1', 'A', pinned: true)]);
+    renames.succeed(0, null);
+    expect(await result, isA<Failed>());
+    store.list.refresh();
+    await answer(2, [note('1', 'C')]);
+    expect(store.notes['1'], note('1', 'C'));
   });
 
   test('a replacement shows even when it compares equal', () async {
