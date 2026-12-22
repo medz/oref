@@ -168,14 +168,46 @@ void main() {
           ? throw StateError('pinned')
           : (id: note.id, title: title, pinned: false),
     );
-    final result = rename('1')('B');
-    store.list.refresh();
-    await answer(1, [note('1', 'A', pinned: true)]);
-    renames.succeed(0, null);
-    expect(await result, isA<Failed>());
+    final failures = <Object>[];
+    await runZonedGuarded(() async {
+      final result = rename('1')('B');
+      store.list.refresh();
+      await answer(1, [note('1', 'A', pinned: true), note('2', 'D')]);
+      expect(store.notes['2'], note('2', 'D'));
+      renames.succeed(0, null);
+      expect(await result, isA<Failed>());
+    }, (error, _) => failures.add(error));
+    expect(failures, [isStateError]);
     store.list.refresh();
     await answer(2, [note('1', 'C')]);
     expect(store.notes['1'], note('1', 'C'));
+  });
+
+  test('a failing observer does not fail a read', () async {
+    final failures = <Object>[];
+    await runZonedGuarded(() async {
+      Effect((_) {
+        if (store.notes['1'] != null) throw StateError('view');
+      });
+      store.list.refresh();
+      await answer(1, [note('1', 'A'), note('2', 'B')]);
+    }, (error, _) => failures.add(error));
+    expect(failures, [isStateError]);
+    expect((store.titles.join(), store.list.error), ('AB', null));
+  });
+
+  test('a refresh replaces a load that waits for its debounce', () {
+    fakeAsync((async) {
+      var loads = 0;
+      final query = store.query(
+        () => 'a',
+        (_) async => ++loads,
+        debounce: const Duration(seconds: 1),
+      );
+      query.refresh();
+      async.elapse(const Duration(seconds: 2));
+      expect(query.data, 1);
+    });
   });
 
   test('a replacement shows even when it compares equal', () async {

@@ -104,6 +104,26 @@ void main() {
     });
   });
 
+  test('a failing observer does not hold back an announced object', () {
+    final failures = <Object>[];
+    runZonedGuarded(
+      () => fakeAsync((async) {
+        final room = Room()
+          ..list
+          ..live;
+        Effect((_) {
+          if (room.notes['1'] != null) throw StateError('view');
+        });
+        room.streams.single.add(Added(note('1', 'A')));
+        async.flushMicrotasks();
+        expect(room.reads.received.length, 2);
+        room.dispose();
+      }),
+      (error, _) => failures.add(error),
+    );
+    expect(failures, [isStateError]);
+  });
+
   test('a connect that throws is tried again', () {
     fakeAsync((async) {
       final room = Room();
