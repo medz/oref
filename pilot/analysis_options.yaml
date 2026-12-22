@@ -1,0 +1,4 @@
+analyzer:
+  exclude:
+    - build/**
+include: ../analysis_options_shared.yaml

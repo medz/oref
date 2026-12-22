@@ -13,5 +13,6 @@
 /.local/
 
 /AGENTS.md
+/pilot/
 /renovate.json
 /skills_lint.yaml
