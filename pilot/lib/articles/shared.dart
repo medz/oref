@@ -14,11 +14,16 @@ final class Article({
 
 typedef ArticlePage = ({List<Article> items, int? next});
 
+/// Creating or renaming fails with this when another article has the title.
+final class TitleTaken() implements Exception;
+
 /// One signed-in account's access to the server.
 abstract interface class ArticleApi() {
   Future<ArticlePage> search(String term, int? cursor);
   Future<void> setFavorite(String id, bool favorite);
   Future<void> rename(String id, String title);
+  Future<Article> create(String title);
+  Future<void> delete(String id);
 }
 
 const searchDelay = Duration(milliseconds: 300);
@@ -54,6 +59,7 @@ class _AccountHostState() extends State<AccountHost> {
 class SearchPage({
   required final ValueChanged<String> onChanged,
   required final VoidCallback onSwitchAccount,
+  required final WidgetBuilder newArticle,
   required final Widget results,
   super.key,
 }) extends StatelessWidget {
@@ -67,6 +73,10 @@ class SearchPage({
           icon: const Icon(Icons.switch_account),
         ),
       ],
+    ),
+    floatingActionButton: FloatingActionButton(
+      onPressed: () => _open(context, newArticle),
+      child: const Icon(Icons.add),
     ),
     body: results,
   );
@@ -133,34 +143,42 @@ class FavoriteButton(final bool value, final VoidCallback onPressed)
   );
 }
 
+void _open(BuildContext context, WidgetBuilder page) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: page));
+
 class EditorPage({
-  required final String initialTitle,
-  required final ValueChanged<String> onChanged,
-  required final Widget favorite,
+  required final Widget title,
   required final Widget save,
+  final List<Widget> actions = const [],
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(actions: [favorite]),
-    body: Column(
-      children: [
-        TextFormField(initialValue: initialTitle, onChanged: onChanged),
-        save,
-      ],
-    ),
+    appBar: AppBar(actions: actions),
+    body: Column(children: [title, save]),
+  );
+}
+
+class DeleteButton(final VoidCallback onDelete) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: () {
+      onDelete();
+      Navigator.of(context).pop();
+    },
+    icon: const Icon(Icons.delete),
   );
 }
 
 class SaveBar({
   required final VoidCallback? onSave,
-  required final Object? error,
+  required final bool failed,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      if (error != null) const Text('Could not save'),
+      if (failed) const Text('Could not save'),
       FilledButton(onPressed: onSave, child: const Text('Save')),
     ],
   );

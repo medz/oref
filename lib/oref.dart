@@ -2,9 +2,8 @@
 library;
 
 export 'src/collections.dart';
-export 'src/command.dart';
 export 'src/effects.dart';
-export 'src/entities.dart';
+export 'src/form.dart';
 export 'src/mutation.dart';
 export 'src/store.dart';
 export 'src/values.dart';

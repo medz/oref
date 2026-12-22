@@ -1,15 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:oref/testing.dart';
 import 'package:oref_pilot/articles/oref_app.dart';
 import 'package:oref_pilot/articles/riverpod_app.dart';
 import 'package:oref_pilot/articles/shared.dart';
 
-import 'fake_server.dart';
-
 final class FakeApi() implements ArticleApi {
-  final searches = FakeServer<(String, int?), ArticlePage>();
-  final favorites = FakeServer<(String, bool), void>();
-  final renames = FakeServer<(String, String), void>();
+  final searches = FakeRequests<(String, int?), ArticlePage>();
+  final favorites = FakeRequests<(String, bool), void>();
+  final renames = FakeRequests<(String, String), void>();
+  final creates = FakeRequests<String, Article>();
+  final deletes = FakeRequests<String, void>();
 
   @override
   Future<ArticlePage> search(String term, int? cursor) =>
@@ -18,6 +19,10 @@ final class FakeApi() implements ArticleApi {
   Future<void> setFavorite(String id, bool on) => favorites((id, on));
   @override
   Future<void> rename(String id, String title) => renames((id, title));
+  @override
+  Future<Article> create(String title) => creates(title);
+  @override
+  Future<void> delete(String id) => deletes(id);
 }
 
 void main() {
@@ -88,7 +93,7 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
   testWidgets('retries a failed search', (tester) async {
     await tester.pumpWidget(app());
     await search(tester, 'dart');
-    api.searches.fail(0);
+    api.searches.fail(0, 'offline');
     await tester.pump();
     await tester.pump();
     await tester.tap(find.text('Retry'));
@@ -107,7 +112,7 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
     await tester.tap(_star);
     await tester.pump();
     expect(api.favorites.received, [('1', true)]);
-    await tester.enterText(find.byType(TextFormField), 'Dart 3');
+    await tester.enterText(find.byType(TextField), 'Dart 3');
     await tester.pump();
     await tester.tap(_save);
     api.renames.succeed(0, null);
@@ -116,7 +121,7 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
     await tester.pumpAndSettle();
     expect(find.text('Dart 3'), findsOneWidget);
     expect(_star, findsOneWidget);
-    api.favorites.fail(0);
+    api.favorites.fail(0, 'offline');
     await tester.pump();
     await tester.pump();
     expect(find.text('Dart 3'), findsOneWidget);
@@ -126,12 +131,12 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
   testWidgets('keeps edits made during a save', (tester) async {
     await openEditor(tester);
     expect(canSave(tester), false);
-    await tester.enterText(find.byType(TextFormField), 'Dart 3');
+    await tester.enterText(find.byType(TextField), 'Dart 3');
     await tester.pump();
     await tester.tap(_save);
     await tester.pump();
     expect(canSave(tester), false);
-    await tester.enterText(find.byType(TextFormField), 'Dart 4');
+    await tester.enterText(find.byType(TextField), 'Dart 4');
     api.renames.succeed(0, null);
     await tester.pump();
     await tester.pump();
@@ -142,7 +147,7 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
 
   testWidgets('finishes a save after its page closes', (tester) async {
     await openEditor(tester);
-    await tester.enterText(find.byType(TextFormField), 'Dart 3');
+    await tester.enterText(find.byType(TextField), 'Dart 3');
     await tester.pump();
     await tester.tap(_save);
     await tester.pageBack();
@@ -158,7 +163,7 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
     await open(tester, next: 1);
     await tester.tap(find.text('Load more'));
     await tester.tap(find.text('Load more'));
-    api.searches.fail(1);
+    api.searches.fail(1, 'offline');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Retry'));
     api.searches.succeed(2, _page('2', 'Dart SDK'));
@@ -221,7 +226,7 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
     await tester.tap(find.text('Dart'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    await tester.enterText(find.byType(TextFormField), 'Dart 3');
+    await tester.enterText(find.byType(TextField), 'Dart 3');
     await tester.pump();
     await tester.tap(_save);
     api.renames.succeed(0, null);
@@ -248,9 +253,56 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
     api.searches.succeed(1, _page('1', 'Dart'));
     await tester.pumpAndSettle();
     expect(_star, findsOneWidget);
-    api.favorites.fail(0);
+    api.favorites.fail(0, 'offline');
     await tester.pumpAndSettle();
     expect(_outline, findsOneWidget);
+  });
+
+  testWidgets('creates an article after fixing its title', (tester) async {
+    await open(tester);
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a title'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Dart');
+    await tester.enterText(find.byType(TextField), ' ');
+    await tester.pump();
+    expect(find.text('Enter a title'), findsOneWidget);
+    expect(canSave(tester), false);
+    await tester.enterText(find.byType(TextField), 'Dart');
+    await tester.pump();
+    await tester.tap(_save);
+    api.creates.fail(0, TitleTaken());
+    await tester.pumpAndSettle();
+    expect(find.text('Already used'), findsOneWidget);
+    expect(find.text('Could not save'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Dart news');
+    await tester.pump();
+    await tester.tap(_save);
+    api.creates.succeed(1, Article(id: '2', title: 'Dart news'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(canSave(tester), false);
+    await tester.pageBack();
+    await tester.pump(const Duration(seconds: 1));
+    api.searches.succeed(1, (
+      items: [
+        Article(id: '2', title: 'Dart news'),
+        Article(id: '1', title: 'Dart'),
+      ],
+      next: null,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleRow), findsNWidgets(2));
+    expect(api.creates.received, ['Dart', 'Dart news']);
+  });
+
+  testWidgets('deletes at once and restores after a failure', (tester) async {
+    await openEditor(tester);
+    await tester.tap(find.byIcon(Icons.delete));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleRow), findsNothing);
+    api.deletes.fail(0, 'offline');
+    await tester.pumpAndSettle();
+    expect(find.text('Dart'), findsOneWidget);
   });
 
   testWidgets('keeps accounts apart', (tester) async {
@@ -263,7 +315,7 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
     expect(find.byType(ArticleRow), findsNothing);
     await search(tester, 'dart');
     other.searches.succeed(0, _page('1', 'Dart for Bob'));
-    api.favorites.fail(0);
+    api.favorites.fail(0, 'offline');
     api.searches.succeed(1, _page('1', 'Dart for Ann'));
     await tester.pumpAndSettle();
     expect(find.text('Dart for Bob'), findsOneWidget);

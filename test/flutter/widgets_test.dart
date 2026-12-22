@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oref/flutter.dart';
+import 'package:oref/testing.dart';
 
 void main() {
   testWidgets('local state survives rebuilds and stops with its widget', (
@@ -83,6 +84,54 @@ void main() {
     name.value = 'Bo';
     await tester.pump();
     expect(find.text('Bo'), findsOneWidget);
+  });
+
+  testWidgets('returning to the app reloads stale data', (tester) async {
+    final requests = FakeRequests<String, String>();
+    late Query<String, String> profile;
+    await tester.pumpWidget(
+      StoreProvider(
+        create: (_) {
+          final store = _Probe();
+          profile = store.query(() => 'me', requests.call);
+          return store;
+        },
+        child: const SizedBox(),
+      ),
+    );
+    requests.succeed(0, 'Lin');
+    await tester.pump();
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect((profile.data, profile.loading), ('Lin', true));
+    expect(requests.received, ['me', 'me']);
+  });
+
+  testWidgets('a text field and its input follow each other', (tester) async {
+    final name = Field('Lin');
+    late TextEditingController input;
+    await tester.pumpWidget(
+      TextFieldBuilder(
+        field: name,
+        builder: (_, controller) {
+          input = controller;
+          return _text(name.dirty ? 'unsaved' : 'saved');
+        },
+      ),
+    );
+    input.text = 'Ann';
+    await tester.pump();
+    expect((name.value, find.text('unsaved').evaluate().length), ('Ann', 1));
+    name.reset();
+    await tester.pump();
+    expect(input.text, 'Lin');
+    expect(find.text('saved'), findsOneWidget);
   });
 }
 

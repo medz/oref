@@ -4,57 +4,67 @@ import 'effects.dart';
 import 'values.dart';
 
 /// How one [Mutation] call ended.
-enum MutationOutcome() {
-  /// The request succeeded and its commit callback ran.
-  committed,
+sealed class const MutationResult<R>();
 
-  /// The request or commit failed. See [Mutation.error].
-  failed,
+/// The request succeeded and its commit callback ran.
+final class const Committed<R>(final R value) extends MutationResult<R>;
 
-  /// A newer call or [Mutation.cancel] made this call obsolete.
-  superseded,
+/// The request or commit failed.
+final class const Failed(final Object error, final StackTrace stack)
+    extends MutationResult<Never>;
 
-  /// An exclusive mutation was already running.
-  dropped,
-}
+/// A newer call or [Mutation.cancel] made this call obsolete.
+final class const Superseded() extends MutationResult<Never>;
+
+/// The call did not start, for example because another one was running.
+final class const Dropped() extends MutationResult<Never>;
 
 enum _Policy() {
-  latest,
   exclusive,
   queued,
+  latest,
+  autosave,
+  parallel,
 }
 
 typedef Commit<A, R> = void Function(A arg, R result);
-
-/// Applies an expected result immediately and returns how to undo it.
-typedef Optimistic<A> = void Function() Function(A arg);
 
 /// An async write with a chosen policy for overlapping calls.
 ///
 /// The body performs the request and `commit` publishes its result. Obsolete
 /// calls never reach `commit` and never change [error]. Writes made inside the
-/// body bypass this guarantee.
+/// body bypass this guarantee. A call never throws for a failed request, so a
+/// UI event can ignore the returned future.
 final class Mutation<A, R>._(
   final _Policy _policy,
-  final Future<R> Function(A) _body, {
-  final Commit<A, R>? _commit,
-  final Optimistic<A>? _optimistic,
-}) {
-  /// A new call supersedes the previous one.
-  factory latest(Future<R> Function(A) body, {required Commit<A, R> commit}) =>
-      ._(.latest, body, commit: commit);
-
-  /// Calls made while one is running are dropped. Because calls never overlap,
-  /// a failed [optimistic] change can be undone safely.
-  factory exclusive(
-    Future<R> Function(A) body, {
-    Commit<A, R>? commit,
-    Optimistic<A>? optimistic,
-  }) => ._(.exclusive, body, commit: commit, optimistic: optimistic);
+  final Future<R> Function(A) _body,
+  final Commit<A, R>? _commit, [
+  final Duration _delay = .zero,
+]) {
+  /// Calls made while one is running are dropped. Use it for submit and pay.
+  factory exclusive(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
+      ._(.exclusive, body, commit);
 
   /// Calls run one at a time in call order. A failure does not stop the queue.
   factory queued(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
-      ._(.queued, body, commit: commit);
+      ._(.queued, body, commit);
+
+  /// A new call supersedes the previous one. The server may still receive both
+  /// in any order, so use it for previews and not for saved data.
+  factory latest(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
+      ._(.latest, body, commit);
+
+  /// Waits until calls pause for [delay], then sends only the last one. A
+  /// request in flight finishes first, so writes reach the server in order.
+  factory autosave(
+    Future<R> Function(A) body, {
+    Commit<A, R>? commit,
+    Duration delay = const Duration(seconds: 1),
+  }) => ._(.autosave, body, commit, delay);
+
+  /// Every call runs at once. Use it when calls cannot affect each other.
+  factory parallel(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
+      ._(.parallel, body, commit);
 
   /// Receives every failure published by a mutation or a query, for example to
   /// send it to a crash reporter. Obsolete failures are not reported.
@@ -63,6 +73,7 @@ final class Mutation<A, R>._(
   final _running = Signal(false);
   final _error = Signal<Object?>(null);
   int _generation = 0;
+  int _calls = 0;
   int _active = 0;
   Future<void>? _tail;
 
@@ -72,48 +83,53 @@ final class Mutation<A, R>._(
   /// The last failure since the most recent accepted call.
   Readable<Object?> get error => _error;
 
-  /// Never throws for a failed request, so a UI event can ignore the future.
-  Future<MutationOutcome> call(A arg) async {
-    if (_policy == .exclusive && _active != 0) return .dropped;
+  /// Starts the mutation. Prefer calling it directly, as in `save(text)`.
+  Future<MutationResult<R>> run(A arg) async {
+    if (_policy == .exclusive && _active != 0) return const Dropped();
     if (_policy == .latest) _invalidate();
     final generation = _generation;
+    final call = ++_calls;
     _active++;
 
-    // Join the queue before listeners can make a nested call.
-    final turn = _tail;
     final done = Completer<void>();
-    if (_policy == .queued) _tail = done.future;
+    // Join the queue before listeners can make a nested call.
+    var turn = _policy == .queued ? _join(done) : null;
     try {
-      void Function()? undo;
-      _publish(() {
-        _error.value = null;
-        undo = _optimistic?.call(arg);
-      });
-      if (turn != null) await turn;
-      if (generation != _generation) return .superseded;
-
-      void Function() change;
-      try {
-        final result = await untracked(() => _body(arg));
-        change = () => _commit?.call(arg, result);
-      } catch (error, stack) {
-        change = () {
-          undo?.call();
-          Error.throwWithStackTrace(error, stack);
-        };
+      _publish(() => _error.value = null);
+      if (_policy == .autosave) {
+        await Future<void>.delayed(_delay);
+        if (generation == _generation && call == _calls) turn = _join(done);
       }
-      if (generation != _generation) return .superseded;
-      return _settle(change);
+      if (turn != null) await turn;
+      if (generation != _generation) return const Superseded();
+      if (_policy == .autosave && call != _calls) {
+        _active--;
+        return const Superseded();
+      }
+
+      MutationResult<R> result;
+      try {
+        result = Committed(await untracked(() => _body(arg)));
+      } catch (error, stack) {
+        result = Failed(error, stack);
+      }
+      if (generation != _generation) return const Superseded();
+      return _settle(arg, result);
     } finally {
       done.complete();
     }
   }
 
-  /// Makes every outstanding call obsolete. Requests already sent continue and
-  /// an optimistic change stays in place.
+  /// Makes every outstanding call obsolete. Requests already sent continue.
   void cancel() {
     _invalidate();
     _publish(() => _error.value = null);
+  }
+
+  Future<void>? _join(Completer<void> done) {
+    final turn = _tail;
+    _tail = done.future;
+    return turn;
   }
 
   void _invalidate() {
@@ -121,22 +137,24 @@ final class Mutation<A, R>._(
     _active = 0;
   }
 
-  MutationOutcome _settle(void Function() change) {
-    var outcome = MutationOutcome.committed;
+  MutationResult<R> _settle(A arg, MutationResult<R> result) {
+    var settled = result;
     _active--;
     _publish(() {
       try {
-        change();
+        if (result case Committed(:final value)) _commit?.call(arg, value);
       } catch (error, stack) {
-        outcome = .failed;
+        settled = Failed(error, stack);
+      }
+      if (settled case Failed(:final error, :final stack)) {
         _error.value = error;
         onError?.call(error, stack);
       }
     });
-    return outcome;
+    return settled;
   }
 
-  // Keep observer failures separate from the operation, as Command does.
+  // A failing observer must not replace the outcome of the operation.
   void _publish(void Function() change) {
     try {
       batch(() {
@@ -147,4 +165,15 @@ final class Mutation<A, R>._(
       Zone.current.handleUncaughtError(error, stack);
     }
   }
+}
+
+/// Direct invocation of a mutation without an argument, as in `refresh()`.
+extension NullaryMutation<R> on Mutation<void, R> {
+  Future<MutationResult<R>> call() => run(null);
+}
+
+/// Direct invocation with one argument. Use a record for more, and
+/// [Mutation.run] when the argument is nullable.
+extension UnaryMutation<A extends Object, R> on Mutation<A, R> {
+  Future<MutationResult<R>> call(A arg) => run(arg);
 }

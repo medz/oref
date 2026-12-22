@@ -3,9 +3,13 @@ import 'package:flutter/widgets.dart';
 import '../store.dart';
 
 /// Creates a store for a subtree and disposes it with that subtree.
+///
+/// When the app returns to the foreground, data that is no longer fresh reloads
+/// unless [refreshOnResume] is false.
 class StoreProvider<T extends Store>({
   required final T Function(BuildContext context) create,
   required final Widget child,
+  final bool refreshOnResume = true,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -14,9 +18,21 @@ class StoreProvider<T extends Store>({
 
 class _StoreProviderState<T extends Store>() extends State<StoreProvider<T>> {
   late final _store = widget.create(context);
+  late final _lifecycle = AppLifecycleListener(
+    onResume: () {
+      if (widget.refreshOnResume) _store.refreshStale();
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _store.dispose();
     super.dispose();
   }

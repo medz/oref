@@ -1,0 +1,162 @@
+import 'package:fake_async/fake_async.dart';
+import 'package:oref/oref.dart';
+import 'package:oref/testing.dart';
+import 'package:test/test.dart';
+
+typedef Note = ({String id, String title, bool pinned});
+
+Note note(String id, String title, {bool pinned = false}) =>
+    (id: id, title: title, pinned: pinned);
+
+final class NoteStore({final Duration freshFor = .zero, final int retries = 0})
+    extends Store {
+  final folder = Signal<String?>('inbox');
+  final reads = FakeRequests<(String, int?), Paged<int, Note>>();
+  final pins = FakeRequests<(String, bool), void>();
+  final deletes = FakeRequests<String, void>();
+  final creates = FakeRequests<String, Note>();
+
+  late final notes = collection((Note note) => note.id);
+  late final list = notes.pages(
+    () => folder.value,
+    (folder, int? cursor) => reads((folder, cursor)),
+    freshFor: freshFor,
+    retries: retries,
+  );
+  late final pin = notes.update(
+    (id, bool on) => pins((id, on)),
+    (note, bool on) => (id: note.id, title: note.title, pinned: on),
+  );
+  late final delete = notes.delete(deletes.call);
+  late final create = notes.insert(creates.call);
+
+  List<String> get titles => [for (final id in list.items) notes[id]!.title];
+}
+
+Future<void> settle() => Future<void>.delayed(.zero);
+
+void main() {
+  late NoteStore store;
+  setUp(() => store = NoteStore()..list);
+  tearDown(() => store.dispose());
+
+  Future<void> answer(int read, List<Note> notes, {int? next}) {
+    store.reads.succeed(read, (items: notes, next: next));
+    return settle();
+  }
+
+  test(
+    'a read during an edit updates only what the edit leaves alone',
+    () async {
+      await answer(0, [note('1', 'A')]);
+      store.pin('1')(true);
+      expect(store.notes['1'], note('1', 'A', pinned: true));
+      store.list.refresh();
+      await answer(1, [note('1', 'B')]);
+      expect(store.notes['1'], note('1', 'B', pinned: true));
+      store.pins.fail(0, 'offline');
+      await settle();
+      expect(store.notes['1'], note('1', 'B'));
+    },
+  );
+
+  test('an edit that settled during a read is kept', () async {
+    await answer(0, [note('1', 'A')]);
+    store.list.refresh();
+    store.pin('1')(true);
+    store.pins.succeed(0, null);
+    await settle();
+    await answer(1, [note('1', 'B')]);
+    expect(store.notes['1'], note('1', 'B', pinned: true));
+    store.list.refresh();
+    await answer(2, [note('1', 'B')]);
+    expect(store.notes['1'], note('1', 'B'));
+  });
+
+  test('an older read cannot replace a newer one', () async {
+    store.folder.value = 'archive';
+    await answer(1, [note('1', 'new')]);
+    await answer(0, [note('1', 'old')]);
+    expect(store.titles, ['new']);
+  });
+
+  test('a delete hides at once, returns on failure and is final', () async {
+    await answer(0, [note('1', 'A'), note('2', 'B')]);
+    store.delete('1');
+    expect(store.titles, ['B']);
+    store.deletes.fail(0, 'offline');
+    await settle();
+    expect(store.titles, ['A', 'B']);
+
+    store.list.refresh();
+    store.delete('1');
+    store.deletes.succeed(1, null);
+    await settle();
+    await answer(1, [note('1', 'A'), note('2', 'B')]);
+    expect(store.titles, ['B']);
+  });
+
+  test('an insert reloads every loaded page and shows it once', () async {
+    await answer(0, [note('1', 'A')], next: 1);
+    store.list.loadMore();
+    await answer(1, [note('2', 'B')], next: 2);
+    store.create('C');
+    store.creates.succeed(0, note('3', 'C'));
+    await settle();
+    expect(store.titles, ['A', 'B']);
+    await answer(2, [note('3', 'C'), note('1', 'A')], next: 1);
+    await answer(3, [note('1', 'A'), note('2', 'B')], next: 2);
+    expect(store.titles, ['C', 'A', 'B']);
+    expect(store.list.hasMore, true);
+    expect(store.reads.received.skip(2), [('inbox', null), ('inbox', 1)]);
+  });
+
+  test('earlier data shows while it reloads, then expires', () {
+    fakeAsync((async) {
+      final store = NoteStore(freshFor: const Duration(minutes: 1))..list;
+      void answer(int read, String title) {
+        store.reads.succeed(read, (items: [note(title, title)], next: null));
+        async.flushMicrotasks();
+      }
+
+      void open(String folder) => store.folder.value = folder;
+
+      answer(0, 'A');
+      open('archive');
+      answer(1, 'B');
+      open('inbox');
+      expect((store.titles.single, store.list.loading), ('A', false));
+      async.elapse(const Duration(minutes: 2));
+      open('archive');
+      expect((store.titles.single, store.list.loading), ('B', true));
+      async.elapse(const Duration(minutes: 5));
+      open('inbox');
+      expect((store.titles.single, store.reads.received.length), ('B', 4));
+      store.dispose();
+    });
+  });
+
+  test('retries back off, then stop when the key changes', () {
+    fakeAsync((async) {
+      final store = NoteStore(retries: 2)..list;
+      void fail(int read) {
+        store.reads.fail(read, 'offline');
+        async.flushMicrotasks();
+      }
+
+      fail(0);
+      expect(store.list.error, null);
+      async.elapse(const Duration(seconds: 1));
+      fail(1);
+      async.elapse(const Duration(seconds: 2));
+      fail(2);
+      expect(store.list.error, 'offline');
+      store.folder.value = 'archive';
+      fail(3);
+      store.folder.value = null;
+      async.elapse(const Duration(minutes: 1));
+      expect(store.reads.received.length, 4);
+      store.dispose();
+    });
+  });
+}

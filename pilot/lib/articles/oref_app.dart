@@ -5,33 +5,39 @@ import 'shared.dart';
 
 final class ArticleStore(final ArticleApi api) extends Store {
   final term = Signal('');
-  final articles = Entities((Article article) => article.id);
+  late final articles = collection((Article article) => article.id);
 
-  late final results = pages(
+  late final results = articles.pages(
     () => term.value.trim().isEmpty ? null : term.value.trim(),
-    articles.page(api.search),
+    api.search,
     debounce: searchDelay,
-    cacheFor: resultsLifetime,
+    freshFor: resultsLifetime,
   );
 
-  late final favorite = articles.edit(
+  late final favorite = articles.update(
     api.setFavorite,
-    apply: (article, bool on) => article.copyWith(favorite: on),
-    undo: (article, bool on) => article.copyWith(favorite: !on),
+    (article, bool on) => article.copyWith(favorite: on),
   );
-
-  late final rename = articles.edit(
+  late final rename = articles.update(
     api.rename,
-    apply: (article, String title) => article.copyWith(title: title),
+    (article, String title) => article.copyWith(title: title),
+    optimistic: false,
   );
+  late final create = articles.insert(api.create);
+  late final delete = articles.delete(api.delete);
 }
 
-final class TitleEditor(final ArticleStore store, final String id)
-    extends Store {
-  late final title = Signal(store.articles[id].title);
-  late final save = store.rename(id);
-  late final canSave = Computed(
-    () => !save.running.value && title.value != store.articles[id].title,
+final class ArticleEditor(final ArticleStore store, [final String? id]) {
+  late final title = Field(
+    id == null ? '' : store.articles[id!]!.title,
+    validate: (text) => text.trim().isEmpty ? 'Enter a title' : null,
+  );
+  late final form = FormModel<void>(
+    [title],
+    () =>
+        id == null ? store.create(title.value) : store.rename(id!)(title.value),
+    fieldErrors: (error) =>
+        error is TitleTaken ? {title: 'Already used'} : const {},
   );
 }
 
@@ -54,6 +60,7 @@ class const _Search(final VoidCallback switchAccount) extends StatelessWidget {
     return SearchPage(
       onChanged: (text) => store.term.value = text,
       onSwitchAccount: switchAccount,
+      newArticle: (_) => const _Editor(),
       results: Watch(
         (_) => ResultsView(
           ids: store.results.items,
@@ -63,43 +70,52 @@ class const _Search(final VoidCallback switchAccount) extends StatelessWidget {
           onRetry: store.results.retry,
           onLoadMore: store.results.loadMore,
           onRefresh: store.results.refresh,
-          row: (id) => Watch(
-            (_) => ArticleRow(
-              article: store.articles[id],
-              onFavorite: () =>
-                  store.favorite(id)(!store.articles[id].favorite),
-              editor: (_) => StoreProvider(
-                create: (_) => TitleEditor(store, id),
-                child: const _Editor(),
-              ),
-            ),
-          ),
+          row: (id) => Watch((_) {
+            final article = store.articles[id]!;
+            return ArticleRow(
+              article: article,
+              onFavorite: () => store.favorite(id)(!article.favorite),
+              editor: (_) => _Editor(id),
+            );
+          }),
         ),
       ),
     );
   }
 }
 
-class const _Editor() extends StatelessWidget {
+class const _Editor([final String? id]) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final editor = context.store<TitleEditor>();
-    final TitleEditor(:store, :id) = editor;
-    return EditorPage(
-      initialTitle: editor.title.value,
-      onChanged: (text) => editor.title.value = text,
-      favorite: Watch((_) {
-        final on = store.articles[id].favorite;
-        return FavoriteButton(on, () => store.favorite(id)(!on));
-      }),
-      save: Watch(
-        (_) => SaveBar(
-          onSave: editor.canSave.value
-              ? () => editor.save(editor.title.value)
-              : null,
-          error: editor.save.error.value,
-        ),
-      ),
+    final store = context.store<ArticleStore>();
+    return Local(
+      create: () => ArticleEditor(store, id),
+      builder: (_, editor) {
+        final ArticleEditor(:title, :form) = editor;
+        final article = id == null ? null : store.articles[id!];
+        return EditorPage(
+          title: TextFieldBuilder(
+            field: title,
+            builder: (_, controller) => TextField(
+              controller: controller,
+              decoration: InputDecoration(errorText: title.error),
+            ),
+          ),
+          save: SaveBar(
+            onSave: form.dirty && form.canSubmit ? form.submit : null,
+            failed: form.error != null,
+          ),
+          actions: [
+            if (article != null) ...[
+              FavoriteButton(
+                article.favorite,
+                () => store.favorite(article.id)(!article.favorite),
+              ),
+              DeleteButton(() => store.delete(article.id)),
+            ],
+          ],
+        );
+      },
     );
   }
 }

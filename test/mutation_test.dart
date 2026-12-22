@@ -1,32 +1,32 @@
-import 'dart:async';
-
+import 'package:fake_async/fake_async.dart';
 import 'package:oref/oref.dart';
+import 'package:oref/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
   test('a listener that supersedes a call prevents its request', () async {
-    final server = FakeServer<String, String>();
+    final server = FakeRequests<String, String>();
     final shown = Signal('');
     final load = Mutation.latest(
       server.call,
       commit: (_, text) => shown.value = text,
     );
-    late Future<MutationOutcome> second;
+    late Future<MutationResult<String>> second;
     void restart() {
       load.running.removeListener(restart);
       second = load('b');
     }
 
     load.running.addListener(restart);
-    expect(await load('a'), MutationOutcome.superseded);
+    expect(await load('a'), isA<Superseded>());
     server.succeed(0, 'B');
-    expect(await second, MutationOutcome.committed);
+    expect(await second, isA<Committed<Object?>>());
     expect(server.received, ['b']);
     expect(shown.value, 'B');
   });
 
   test('the queue continues after a failure and keeps its error', () async {
-    final server = FakeServer<String, void>();
+    final server = FakeRequests<String, void>();
     final committed = <String>[];
     final send = Mutation.queued(
       server.call,
@@ -35,20 +35,17 @@ void main() {
     final calls = [send('a'), send('b')];
     await settle();
     expect(server.received, ['a']);
-    server.fail(0);
+    server.fail(0, 'offline');
     await settle();
     expect(server.received, ['a', 'b']);
     server.succeed(1, null);
-    expect(await calls.wait, [
-      MutationOutcome.failed,
-      MutationOutcome.committed,
-    ]);
+    expect(await calls.wait, [isA<Failed>(), isA<Committed<Object?>>()]);
     expect(committed, ['b']);
     expect(send.error.value, 'offline');
   });
 
   test('a new queued call waits for a cancelled request', () async {
-    final server = FakeServer<String, void>();
+    final server = FakeRequests<String, void>();
     final send = Mutation.queued(server.call);
     final calls = [send('a'), send('b')];
     send.cancel();
@@ -61,9 +58,9 @@ void main() {
     expect(server.received, ['a', 'c']);
     server.succeed(1, null);
     expect(await calls.wait, [
-      MutationOutcome.superseded,
-      MutationOutcome.superseded,
-      MutationOutcome.committed,
+      isA<Superseded>(),
+      isA<Superseded>(),
+      isA<Committed<Object?>>(),
     ]);
   });
 
@@ -72,7 +69,7 @@ void main() {
       (String text) async => text,
       commit: (_, _) => throw 'commit',
     );
-    expect(await save('a'), MutationOutcome.failed);
+    expect(await save('a'), isA<Failed>());
     expect((save.running.value, save.error.value), (false, 'commit'));
   });
 
@@ -84,7 +81,7 @@ void main() {
     final save = Mutation.exclusive(
       (String _) async => Error.throwWithStackTrace('offline', origin),
     );
-    expect(await save('a'), MutationOutcome.failed);
+    expect(await save('a'), isA<Failed>());
     expect(reports, [('offline', '$origin')]);
   });
 
@@ -104,28 +101,46 @@ void main() {
     outer.dispose();
     expect(seen, [0, 1]);
   });
+
+  test('autosave sends the last edit after the one in flight', () {
+    fakeAsync((async) {
+      final server = FakeRequests<String, void>();
+      final saved = <String>[];
+      final save = Mutation.autosave(
+        server.call,
+        commit: (text, _) => saved.add(text),
+      );
+      save('a');
+      async.elapse(const Duration(milliseconds: 500));
+      save('ab');
+      async.elapse(const Duration(seconds: 1));
+      expect(server.received, ['ab']);
+      save('abc');
+      save('abcd');
+      async.elapse(const Duration(seconds: 5));
+      expect(server.received, ['ab']);
+      expect(save.running.value, true);
+      server.succeed(0, null);
+      async.flushMicrotasks();
+      expect(server.received, ['ab', 'abcd']);
+      server.succeed(1, null);
+      async.flushMicrotasks();
+      expect(saved, ['ab', 'abcd']);
+      expect(save.running.value, false);
+    });
+  });
+
+  test('a mutation without an argument returns its value', () async {
+    final load = Mutation.parallel((void _) async => 7);
+    final result = await load();
+    expect(result, isA<Committed<int>>().having((r) => r.value, 'value', 7));
+  });
 }
 
 final class _Watcher(Readable<int> source, List<int> seen) extends Store {
   this {
     run(() => Effect((_) => seen.add(source.value)));
   }
-}
-
-/// A server that completes requests only when a test tells it to.
-final class FakeServer<A, R>() {
-  final requests = <(A, Completer<R>)>[];
-
-  List<A> get received => [for (final (arg, _) in requests) arg];
-
-  Future<R> call(A arg) {
-    final response = Completer<R>();
-    requests.add((arg, response));
-    return response.future;
-  }
-
-  void succeed(int index, R value) => requests[index].$2.complete(value);
-  void fail(int index) => requests[index].$2.completeError('offline');
 }
 
 Future<void> settle() => Future<void>.delayed(.zero);
