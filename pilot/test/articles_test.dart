@@ -145,6 +145,18 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
     expect(api.renames.received, [('1', 'Dart 3')]);
   });
 
+  testWidgets('rejects only the title that was sent', (tester) async {
+    await openEditor(tester);
+    await tester.enterText(find.byType(TextField), 'Dart 3');
+    await tester.pump();
+    await tester.tap(_save);
+    await tester.enterText(find.byType(TextField), 'Dart 4');
+    api.renames.fail(0, TitleTaken());
+    await tester.pumpAndSettle();
+    expect(find.text('Already used'), findsNothing);
+    expect(canSave(tester), true);
+  });
+
   testWidgets('finishes a save after its page closes', (tester) async {
     await openEditor(tester);
     await tester.enterText(find.byType(TextField), 'Dart 3');
@@ -242,7 +254,7 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
     await tester.tap(find.text('Load more'));
     api.searches.succeed(2, _page('1', 'Dart 4'));
     await tester.pumpAndSettle();
-    expect(find.text('Dart 4'), findsWidgets);
+    expect(find.text('Dart 4'), findsOneWidget);
   });
 
   testWidgets('keeps a pending favorite when a read arrives', (tester) async {
@@ -297,12 +309,16 @@ void _behavesCorrectly(String name, CreateApp create) => group(name, () {
 
   testWidgets('deletes at once and restores after a failure', (tester) async {
     await openEditor(tester);
+    await tester.tap(_outline);
     await tester.tap(find.byIcon(Icons.delete));
     await tester.pumpAndSettle();
     expect(find.byType(ArticleRow), findsNothing);
+    api.favorites.fail(0, 'offline');
+    await tester.pumpAndSettle();
     api.deletes.fail(0, 'offline');
     await tester.pumpAndSettle();
     expect(find.text('Dart'), findsOneWidget);
+    expect(_outline, findsOneWidget);
   });
 
   testWidgets('keeps accounts apart', (tester) async {

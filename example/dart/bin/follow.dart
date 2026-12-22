@@ -14,10 +14,12 @@ Future<void> main() async {
   try {
     store.opened.value = 'lin';
     await store.author.refresh();
-    bool following() => store.authors['lin']!.following;
+    final following = Computed(() => store.authors['lin']!.following);
     store.run(() {
-      Effect((_) => print('List badge: ${following()}'));
-      Effect((_) => print('Detail: ${following() ? "Unfollow" : "Follow"}'));
+      Effect((_) => print('List badge: ${following.value}'));
+      Effect(
+        (_) => print('Detail: ${following.value ? "Unfollow" : "Follow"}'),
+      );
     });
 
     if (await store.follow('lin')(true) case Failed(:final error)) {

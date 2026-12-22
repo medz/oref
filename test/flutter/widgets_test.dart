@@ -58,12 +58,17 @@ void main() {
     }
 
     for (final owner in [
-      Local<Object>(create: create, builder: (_, _) => const SizedBox()),
-      StoreProvider<_Probe>(create: (_) => create(), child: const SizedBox()),
+      () => Local<Object>(create: create, builder: (_, _) => const SizedBox()),
+      () => StoreProvider<_Probe>(
+        create: (_) => create(),
+        child: const SizedBox(),
+      ),
     ]) {
       events.clear();
-      await tester.pumpWidget(owner);
-      expect(tester.takeException(), isStateError);
+      for (var build = 0; build < 2; build++) {
+        await tester.pumpWidget(owner());
+        expect(tester.takeException(), isStateError);
+      }
       await tester.pumpWidget(const SizedBox());
       expect(tester.takeException(), null);
       source.value++;

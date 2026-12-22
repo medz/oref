@@ -16,9 +16,9 @@ final class Collection<K extends Object, V extends Object>._(
   final _edits = <_Edit<K, V>>[];
   final _queries = <Query<Object, Object?>>[];
 
-  // Reads and settled edits share one clock, so their order can be compared.
+  // Requests and settled edits share one clock, so their order can be compared.
   int _clock = 0;
-  final _reads = <int>[];
+  final _requests = <int>[];
   final _readAt = <K, int>{};
 
   /// The object for [id], or null when it is not loaded or was deleted.
@@ -81,7 +81,8 @@ final class Collection<K extends Object, V extends Object>._(
     send,
     commit: (_, entity) {
       final id = _id(entity);
-      _replace(id, entity);
+      _readAt[id] = ++_clock;
+      _setServer(id, entity);
       invalidate();
     },
   );
@@ -117,7 +118,7 @@ final class Collection<K extends Object, V extends Object>._(
 
   /// Reloads what the queries of this collection show.
   void invalidate() {
-    for (final query in _queries) {
+    for (final query in _queries.toList()) {
       query.invalidate();
     }
   }
@@ -132,7 +133,7 @@ final class Collection<K extends Object, V extends Object>._(
     Iterable<V> Function(R result) entities,
   ) async {
     final started = ++_clock;
-    _reads.add(started);
+    _requests.add(started);
     try {
       final result = await fetch();
       batch(() {
@@ -140,44 +141,42 @@ final class Collection<K extends Object, V extends Object>._(
           final id = _id(entity);
           if ((_readAt[id] ?? 0) > started) continue;
           _readAt[id] = started;
-          _setServer(id, _apply(id, entity, (edit) => edit.settled > started));
+          _setServer(id, _replay(id, entity, started));
         }
       });
       return result;
     } finally {
-      _reads.remove(started);
+      _requests.remove(started);
       _forgetEdits();
     }
   }
 
   Future<void> _edit(_Edit<K, V> edit, Future<void> Function() send) async {
+    final started = ++_clock;
+    _requests.add(started);
     _edits.add(edit);
-    final Object? result;
     try {
       _show(edit.id);
-      result = await (send() as Future<Object?>);
+      final result = await (send() as Future<Object?>);
+      final entity = result is V
+          ? _replay(edit.id, result, started)
+          : edit.apply(_server[edit.id]);
+      edit.settled = ++_clock;
+      // Overlapping requests replay settled edits in the order they settled.
+      _edits
+        ..remove(edit)
+        ..add(edit);
+      // The answer to a write is newer than any read that is still running.
+      if (result is V) _readAt[edit.id] = ++_clock;
+      _setServer(edit.id, entity);
     } catch (_) {
       _edits.remove(edit);
       _show(edit.id);
       rethrow;
+    } finally {
+      _requests.remove(started);
+      _forgetEdits();
     }
-    edit.settled = ++_clock;
-    // Overlapping reads replay settled edits in the order they settled.
-    _edits
-      ..remove(edit)
-      ..add(edit);
-    if (result is V) {
-      _replace(edit.id, result);
-    } else {
-      _setServer(edit.id, edit.apply(_server[edit.id]));
-    }
-    _forgetEdits();
-  }
-
-  // The answer to a write is newer than any read that is still running.
-  void _replace(K id, V entity) {
-    _readAt[id] = ++_clock;
-    _setServer(id, entity);
   }
 
   void _setServer(K id, V? entity) {
@@ -193,19 +192,24 @@ final class Collection<K extends Object, V extends Object>._(
     final entity = _apply(id, _server[id], (edit) => edit.pending);
     if (entity == null) {
       _visible.remove(id);
-    } else if (entity != _visible[id]) {
+    } else {
       _visible[id] = entity;
     }
   }
+
+  // An answer can miss edits that settled after its request started.
+  V? _replay(K id, V entity, int started) =>
+      _apply(id, entity, (edit) => edit.settled > started);
 
   V? _apply(K id, V? entity, bool Function(_Edit<K, V>) test) => _edits
       .where((edit) => edit.id == id && test(edit))
       .fold(entity, (entity, edit) => edit.apply(entity));
 
-  // A settled edit matters only to reads that started before it settled.
+  // A settled edit matters only to requests that started before it settled.
   void _forgetEdits() => _edits.removeWhere(
     (edit) =>
-        edit.settled != 0 && _reads.every((started) => started > edit.settled),
+        edit.settled != 0 &&
+        _requests.every((started) => started > edit.settled),
   );
 }
 

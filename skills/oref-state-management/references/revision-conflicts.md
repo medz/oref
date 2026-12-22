@@ -70,8 +70,9 @@ Future<void> main() async {
    separately and let the user compare all three versions. If the latest
    version has already been published, offer the published view instead
    of repeating the publication.
-3. Load the new base, then apply the chosen merge to the draft. Allow one resolution
-   at a time. If the draft or base changed during the comparison, present
+3. Load the new base, then replace the base and the merged draft in one
+   [batch](batching-and-tracking.md). An observer that saves must never see the
+   new base with the old draft. Allow one resolution at a time. If the draft or base changed during the comparison, present
    the updated inputs again before applying the choice.
 4. Retry with the refreshed precondition. Another conflict is possible.
    For irreversible effects such as notifications, make the server enforce

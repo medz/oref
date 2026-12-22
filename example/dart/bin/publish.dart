@@ -22,7 +22,8 @@ Future<void> main() async {
     )) {
       print('Publish rejected (HTTP 412). Reloading before retry.');
       await store.article.refresh();
-      await publish((channel: 'tech', notify: false));
+      final retry = await publish((channel: 'tech', notify: false));
+      if (retry case Failed(:final error)) print('Still not published: $error');
     }
     print('Notifications queued: ${server.notifications.length}');
   } finally {

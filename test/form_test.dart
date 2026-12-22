@@ -65,6 +65,41 @@ void main() {
     expect((name.error, form.error, form.canSubmit), (null, null, true));
   });
 
+  test('an observer cannot submit twice', () async {
+    var runs = 0;
+    final view = Effect((_) {
+      name.error;
+      if (++runs == 2) untracked(form.submit);
+    });
+    addTearDown(view.dispose);
+    final pending = form.submit();
+    await Future<void>.delayed(.zero);
+    expect((requests.received.length, form.submitting), (1, true));
+    requests.succeed(0, null);
+    await pending;
+  });
+
+  test('an observer cannot change what is being sent', () async {
+    name.value = 'Ann';
+    final view = Effect((_) {
+      if (form.submitting) name.value = 'Bo';
+    });
+    addTearDown(view.dispose);
+    final pending = form.submit();
+    expect(requests.received, ['Ann']);
+    requests.succeed(0, null);
+    await pending;
+    expect((name.value, form.dirty), ('Bo', true));
+    form.reset();
+    expect(name.value, 'Ann');
+  });
+
+  test('a send that throws leaves the form usable', () async {
+    final broken = FormModel<void>([name], () => throw StateError('send'));
+    await expectLater(broken.submit(), throwsStateError);
+    expect(broken.canSubmit, true);
+  });
+
   test('a rule can depend on another field', () {
     final password = Field('');
     final repeat = Field(

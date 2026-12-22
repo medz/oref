@@ -9,13 +9,13 @@ description: >-
 # Oref state management
 
 Use this guidance with Oref 4 and Dart 3.13 or later. Check the consuming
-project's resolved version first. Import `package:oref/flutter.dart` in widgets
-and `package:oref/oref.dart` elsewhere.
+project's resolved version first. Import `package:oref/flutter.dart` in Flutter
+widgets and `package:oref/oref.dart` elsewhere.
 
 ## Start with one user action
 
-1. Decide who owns the state. Use `Local` for one widget, a `Store` for a page or
-   account and a top-level `Signal` for the whole program.
+1. Decide who owns the state. Use `Local` for one Flutter widget, a `Store` for a
+   page or account and a top-level `Signal` for the whole program.
 2. Put inputs in `Signal`. Derive values with a pure `Computed`. Read and write
    through `.value`.
 3. Load remote data with a store's `collection`, `query` or `pages`. Do not write
@@ -23,7 +23,9 @@ and `package:oref/oref.dart` elsewhere.
 4. For other writes, choose a `Mutation` policy. Pass the input as its argument
    and publish the result in `commit`.
 5. Use `Field` and `FormModel` for editable input.
-6. Read values inside `Watch` or `Local`. Use `Effect` only for external work.
+6. In Flutter, read values inside `Watch` or `Local`. In [Jaspr](references/jaspr.md)
+   and [DartNative](references/dartnative.md), use the binding from their guide.
+   Use `Effect` only for external work.
 7. Verify the transition that could lose user data. For a save, type again
    before the first request completes and confirm the newer edit survives.
 

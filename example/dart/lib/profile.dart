@@ -38,9 +38,8 @@ final class ProfileEditor(
     commit: (_, saved) => _saved.value = saved,
   );
 
-  Future<void> save() async {
-    if (canSave.value) await _save(draft.value);
-  }
+  Future<MutationResult<Profile>> save() async =>
+      canSave.value ? _save(draft.value) : const Dropped();
 }
 
 ProfileEditor demoEditor() {

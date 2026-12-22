@@ -69,7 +69,8 @@ abstract class Store() {
 
   /// Reloads the current data of queries that is no longer fresh.
   void refreshStale() {
-    for (final query in _queries) {
+    // An observer of a reload can add a query.
+    for (final query in _queries.toList()) {
       query._refreshIfStale();
     }
   }

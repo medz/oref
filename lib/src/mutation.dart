@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'effects.dart';
+import 'publish.dart';
 import 'values.dart';
 
 /// How one [Mutation] call ended.
@@ -139,6 +140,7 @@ final class Mutation<A, R>._(
   }
 
   MutationResult<R> _settle(A arg, MutationResult<R> result) {
+    final generation = _generation;
     var settled = result;
     _active--;
     _publish(() {
@@ -147,7 +149,9 @@ final class Mutation<A, R>._(
       } catch (error, stack) {
         settled = Failed(error, stack);
       }
-      if (settled case Failed(:final error, :final stack)) {
+      // The commit can start a newer call, which makes this one obsolete.
+      if (settled case Failed(:final error, :final stack)
+          when generation == _generation) {
         _error.value = error;
         onError?.call(error, stack);
       }
@@ -155,17 +159,10 @@ final class Mutation<A, R>._(
     return settled;
   }
 
-  // A failing observer must not replace the outcome of the operation.
-  void _publish([void Function()? change]) {
-    try {
-      batch(() {
-        _running.value = _active != 0;
-        change?.call();
-      });
-    } catch (error, stack) {
-      Zone.current.handleUncaughtError(error, stack);
-    }
-  }
+  void _publish([void Function()? change]) => publish(() {
+    _running.value = _active != 0;
+    change?.call();
+  });
 }
 
 /// Direct invocation of a mutation without an argument, as in `refresh()`.

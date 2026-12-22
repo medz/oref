@@ -10,7 +10,7 @@ Search articles page by page, mark a favorite, create, rename and delete an
 article through a validated form, and switch accounts.
 [Oref](lib/articles/oref_app.dart) and [Riverpod](lib/articles/riverpod_app.dart)
 share the same [widgets and API](lib/articles/shared.dart) and pass the same
-[fifteen behavior tests](test/articles_test.dart).
+[sixteen behavior tests](test/articles_test.dart).
 
 ## Result
 
@@ -18,9 +18,9 @@ Lines exclude blanks, comments and the shared widgets.
 
 | | Oref | Riverpod |
 | --- | ---: | ---: |
-| State | 37 | 203 |
+| State | 37 | 207 |
 | View | 76 | 82 |
-| Total | 113 | 285 |
+| Total | 113 | 289 |
 
 The saving is in state code. Oref builds in the coordination that the Riverpod
 version writes by hand, with about 730 lines of library code. A Riverpod team

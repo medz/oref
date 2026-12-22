@@ -11,8 +11,11 @@ final class Newsroom(final NewsroomClient api) extends Store {
 
   // The server checks the revision and answers with the published article.
   late final publish = articles.update(
-    (id, Publication to) =>
-        api.publish(articles[id]!, channel: to.channel, notify: to.notify),
+    (id, Publication to) {
+      final article = articles[id]!;
+      if (article.channel != null) throw StateError('Already published.');
+      return api.publish(article, channel: to.channel, notify: to.notify);
+    },
     (article, Publication to) => (
       id: article.id,
       title: article.title,

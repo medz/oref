@@ -46,7 +46,10 @@ class ResultsNotifier() extends AsyncNotifier<Results> {
     final page = await ref.read(apiProvider).search(term, base?.next);
     final results = (
       term: term,
-      ids: [...?base?.ids, for (final article in page.items) article.id],
+      ids: {
+        ...?base?.ids,
+        for (final article in page.items) article.id,
+      }.toList(),
       next: page.next,
       at: base?.at ?? clock.now(),
     );
@@ -91,7 +94,7 @@ class ArticlesNotifier() extends Notifier<Map<String, Article>> {
   final _favoriting = <String>{};
   final _writing = <String>[];
   final _written = <String, int>{};
-  final _deleted = <String>{};
+  final _deleted = <String, Article>{};
   int revision = 0;
 
   @override
@@ -101,7 +104,7 @@ class ArticlesNotifier() extends Notifier<Map<String, Article>> {
   void addAll(List<Article> found, int readRevision) => state = {
     ...state,
     for (final article in found)
-      if (!_deleted.contains(article.id) &&
+      if (!_deleted.containsKey(article.id) &&
           !_writing.contains(article.id) &&
           (_written[article.id] ?? 0) <= readRevision)
         article.id: article,
@@ -117,24 +120,25 @@ class ArticlesNotifier() extends Notifier<Map<String, Article>> {
     }
   }
 
-  void update(String id, {String? title, bool? favorite}) => state = {
-    ...state,
-    id: state[id]!.copyWith(title: title, favorite: favorite),
-  };
+  void update(String id, {String? title, bool? favorite}) {
+    // A write can settle while the article is hidden by a pending delete.
+    if (_deleted[id] case final article?) {
+      _deleted[id] = article.copyWith(title: title, favorite: favorite);
+    } else {
+      add(state[id]!.copyWith(title: title, favorite: favorite));
+    }
+  }
 
   void add(Article article) => state = {...state, article.id: article};
 
   Future<void> delete(String id) async {
-    final article = state[id]!;
     final api = ref.read(apiProvider);
-    _deleted.add(id);
+    _deleted[id] = state[id]!;
     state = {...state}..remove(id);
     try {
       await api.delete(id);
     } catch (_) {
-      if (!ref.mounted) return;
-      _deleted.remove(id);
-      add(article);
+      if (ref.mounted) add(_deleted.remove(id)!);
     }
   }
 
@@ -146,7 +150,7 @@ class ArticlesNotifier() extends Notifier<Map<String, Article>> {
       final api = ref.read(apiProvider);
       await write(id, () => api.setFavorite(id, on));
     } catch (_) {
-      if (ref.mounted && state.containsKey(id)) update(id, favorite: !on);
+      if (ref.mounted) update(id, favorite: !on);
     } finally {
       _favoriting.remove(id);
     }
@@ -213,7 +217,8 @@ class DraftNotifier(final String? id) extends Notifier<Draft> {
       }
       state = _copy(saved: title, saving: false);
     } on TitleTaken {
-      if (ref.mounted) state = _copy(taken: true, saving: false);
+      if (ref.mounted)
+        state = _copy(taken: state.title == title, saving: false);
     } catch (_) {
       if (ref.mounted) state = _copy(failed: true, saving: false);
     } finally {

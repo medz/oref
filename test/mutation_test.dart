@@ -145,6 +145,26 @@ void main() {
     });
   });
 
+  test(
+    'a commit that starts a newer call cannot publish its failure',
+    () async {
+      late final Mutation<int, int> load;
+      late Future<MutationResult<int>> newer;
+      load = Mutation.latest(
+        (id) async => id,
+        commit: (id, _) {
+          if (id == 2) return;
+          newer = load(2);
+          throw StateError('commit');
+        },
+      );
+      expect(await load(1), isA<Failed>());
+      expect(load.error.value, null);
+      expect(await newer, isA<Committed<int>>());
+      expect(load.error.value, null);
+    },
+  );
+
   test('a mutation without an argument returns its value', () async {
     final load = Mutation.parallel((void _) async => 7);
     final result = await load();

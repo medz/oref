@@ -20,17 +20,22 @@ class Local<T>({
 
 class _LocalState<T>() extends State<Local<T>> {
   final _scope = ReactiveScope();
-  late final T _state = _scope.run(() {
-    final state = widget.create();
-    if (state case final Store store) {
-      Effect((onCleanup) => onCleanup(store.dispose));
+  // A failure is kept like a value, so a rebuild does not repeat the setup.
+  late final T Function() _state = _scope.run(() {
+    try {
+      final state = widget.create();
+      if (state case final Store store) {
+        Effect((onCleanup) => onCleanup(store.dispose));
+      }
+      return () => state;
+    } catch (error, stack) {
+      return () => Error.throwWithStackTrace(error, stack);
     }
-    return state;
   });
 
   @override
   Widget build(BuildContext context) =>
-      Watch((context) => widget.builder(context, _state));
+      Watch((context) => widget.builder(context, _state()));
 
   @override
   void dispose() {

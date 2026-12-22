@@ -33,6 +33,14 @@ final class NoteStore({final Duration freshFor = .zero, final int retries = 0})
   List<String> get titles => [for (final id in list.items) notes[id]!.title];
 }
 
+/// Compares by id, as many app models do.
+final class Person(final String id, final String name) {
+  @override
+  bool operator ==(Object other) => other is Person && other.id == id;
+  @override
+  int get hashCode => id.hashCode;
+}
+
 Future<void> settle() => Future<void>.delayed(.zero);
 
 void main() {
@@ -103,6 +111,52 @@ void main() {
     expect(store.titles, ['first']);
     await answer(1, [note('1', 'A')]);
     expect(store.titles, ['first']);
+  });
+
+  test(
+    'a returned object keeps edits that settled after it was sent',
+    () async {
+      await answer(0, [note('1', 'A')]);
+      final renames = FakeRequests<String, Note>();
+      final rename = store.notes.update(
+        (id, String title) => renames(title),
+        (note, String title) =>
+            (id: note.id, title: title, pinned: note.pinned),
+      );
+      rename('1')('B');
+      store.pin('1')(true);
+      store.pins.succeed(0, null);
+      await settle();
+      renames.succeed(0, note('1', 'B'));
+      await settle();
+      expect(store.notes['1'], note('1', 'B', pinned: true));
+    },
+  );
+
+  test('a replacement shows even when it compares equal', () async {
+    var name = 'A';
+    final people = store.collection((Person person) => person.id);
+    final person = people.one(() => '1', (id) async => Person(id, name));
+    await person.refresh();
+    name = 'B';
+    await person.refresh();
+    expect(people['1']!.name, 'B');
+  });
+
+  test('an observer can add a query while others reload', () async {
+    await answer(0, [note('1', 'A')]);
+    store.run(
+      () => Effect((_) {
+        if (!store.list.loading) return;
+        untracked(
+          () => store.notes.one(() => null, (id) async => note(id, '')),
+        );
+      }),
+    );
+    store.refreshStale();
+    await answer(1, [note('1', 'A')]);
+    store.notes.invalidate();
+    expect(store.reads.received.length, 3);
   });
 
   test('an older read cannot replace a newer one', () async {

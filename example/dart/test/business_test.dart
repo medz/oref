@@ -45,6 +45,7 @@ void main() {
       revision: 3,
       channel: 'tech',
     ));
+    expect(await publish((channel: 'news', notify: true)), isA<Failed>());
     expect(server.notifications, ['A new headline']);
   });
 
