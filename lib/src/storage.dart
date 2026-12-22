@@ -86,20 +86,21 @@ final class SavedText._(final Storage _storage, final String _key) {
 
   /// The newest text while it is being written, or null.
   String? _latest;
+  bool _changed = false;
 
   FutureOr<String?> read() => _latest ?? _storage.read(_key);
 
   Future<void> write(String text) async {
     final writing = _latest != null;
     _latest = text;
+    _changed = true;
     if (writing) return;
     // Changes made together need one write.
     await null;
-    String? written;
-    while (written != _latest) {
-      written = _latest!;
+    while (_changed) {
+      _changed = false;
       try {
-        await _storage.write(_key, written);
+        await _storage.write(_key, _latest!);
       } catch (error, stack) {
         reportFailure(error, stack);
       }

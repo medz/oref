@@ -104,7 +104,11 @@ For other writes, a `Mutation` makes you choose what happens when calls overlap:
 ## Work offline and stay current
 
 ```dart
-late final writes = outbox(storage, 'writes', isOffline: isNetworkError);
+late final writes = outbox(
+  storage,
+  '$userId/writes',
+  isOffline: isNetworkError,
+);
 late final favorite = articles.update(
   api.setFavorite,
   (article, bool on) => article.copyWith(favorite: on),

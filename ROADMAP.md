@@ -90,6 +90,8 @@ release. More features would not fix that.
 - An autosave that is still waiting is lost if the process ends. Use an outbox.
 - A queued write can reach the server twice when an answer is lost.
 - A queued write is lost if the process ends before the storage has saved it.
+- An object that a write returns can replace a newer live change. Oref does not know
+  the versions of a server.
 - When edits of one object overlap and each returns the object, a value that the
   server changed on its own, such as a trimmed title, can be missing until the next
   read. Oref cannot tell which field a server changed.

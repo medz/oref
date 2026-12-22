@@ -119,6 +119,8 @@ connectivity.onConnectivityChanged.listen(
 - A cache holds what its query showed last. An edit or delete made while that query
   was not open reaches it with the next reload, so keep `freshFor` short for cached
   lists.
+- A failed reload keeps the saved data on screen. If the server can withdraw access,
+  check `error` before showing it, and clear the saved keys of a user who signs out.
 - Keys of queries must be JSON values. Cursors must be strings, numbers or booleans.
   Encode a compound cursor as a string.
 
@@ -155,6 +157,8 @@ connectivity.onConnectivityChanged.listen(
 - After an error, a closed stream or a lost network, the stream opens again with
   a growing delay and the collection reloads. `live.error` holds the reason.
 - Pending edits stay on top of a changed object.
+- Let `update` return nothing for objects with live changes. A returned object can be
+  older than a change that was announced meanwhile, and Oref cannot tell.
 
 ## See what happened
 

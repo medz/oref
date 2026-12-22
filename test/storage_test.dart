@@ -173,6 +173,19 @@ void main() {
     expect(storage.writes.received, ['1', '2']);
   });
 
+  test('a change made during a failing save is saved', () async {
+    final storage = ManualStorage();
+    final count = Signal(0);
+    save(storage, count);
+    count.value = 1;
+    await settle();
+    count.value = 2;
+    count.value = 1;
+    storage.writes.fail(0, 'disk');
+    await settle();
+    expect(storage.writes.received, ['1', '1']);
+  });
+
   test('a failing error callback does not stop later saves', () async {
     final failures = <Object>[];
     final storage = FlakyStorage();
