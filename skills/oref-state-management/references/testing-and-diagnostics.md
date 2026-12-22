@@ -47,7 +47,13 @@ void main() {
 }
 ```
 
+To test a restart, pass the same `MemoryStorage` to a second store. To test a lost
+network, set `Store.online.value` and restore it in `tearDown`.
+
 ## Start from the symptom
+
+Set `Mutation.onActivity = logActivity` first. The Logging view of DevTools then
+shows every request with its result.
 
 | Symptom | First check |
 | --- | --- |
@@ -57,6 +63,7 @@ void main() {
 | An effect fires twice | Check whether a rebuild creates a second owner or an incidental read became a dependency. |
 | A listener fires after navigation | Match each registration to a removal and [dispose owned effects](effects-and-scopes.md). |
 | A query never loads | It starts when first read. Check that its key is not null. |
+| Offline writes never leave | An unknown write [holds back the rest](offline-and-live.md). Mention every queued write in the store's constructor. |
 | A failure goes unnoticed | Mutations do not throw. Show `error`, or set `Mutation.onError`. |
 | A value flips back after an edit | The edit function toggles or increments. Make it [set a value](application-state.md). |
 | A cleared view fills with old data | Load it with a query whose key becomes null. |

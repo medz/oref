@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:developer' as developer;
+
+import 'package:clock/clock.dart';
 
 import 'effects.dart';
 import 'publish.dart';
@@ -20,6 +23,33 @@ final class const Superseded() extends MutationResult<Never>;
 /// The call did not start, for example because another one was running.
 final class const Dropped() extends MutationResult<Never>;
 
+/// One step of a [Mutation] call. The result is null when the call starts.
+typedef Activity = ({
+  String name,
+  Object? arg,
+  MutationResult<Object?>? result,
+  Duration elapsed,
+});
+
+/// Writes an [Activity] to the Logging view of DevTools.
+void logActivity(Activity activity) {
+  final (:name, :arg, :result, :elapsed) = activity;
+  final step = switch (result) {
+    null => 'started',
+    Committed() => 'committed',
+    Failed() => 'failed',
+    Superseded() => 'superseded',
+    Dropped() => 'dropped',
+  };
+  final failure = result is Failed ? result : null;
+  developer.log(
+    '$name(${arg ?? ''}) $step after ${elapsed.inMilliseconds} ms',
+    name: 'oref',
+    error: failure?.error,
+    stackTrace: failure?.stack,
+  );
+}
+
 enum _Policy() {
   exclusive,
   queued,
@@ -39,21 +69,31 @@ typedef Commit<A, R> = void Function(A arg, R result);
 final class Mutation<A, R>._(
   final _Policy _policy,
   final Future<R> Function(A) _body,
-  final Commit<A, R>? _commit, [
+  final Commit<A, R>? _commit,
+  final String? _name, [
   final Duration _delay = .zero,
 ]) {
   /// Calls made while one is running are dropped. Use it for submit and pay.
-  factory exclusive(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
-      ._(.exclusive, body, commit);
+  factory exclusive(
+    Future<R> Function(A) body, {
+    Commit<A, R>? commit,
+    String? name,
+  }) => ._(.exclusive, body, commit, name);
 
   /// Calls run one at a time in call order. A failure does not stop the queue.
-  factory queued(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
-      ._(.queued, body, commit);
+  factory queued(
+    Future<R> Function(A) body, {
+    Commit<A, R>? commit,
+    String? name,
+  }) => ._(.queued, body, commit, name);
 
   /// A new call supersedes the previous one. The server may still receive both
   /// in any order, so use it for previews and not for saved data.
-  factory latest(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
-      ._(.latest, body, commit);
+  factory latest(
+    Future<R> Function(A) body, {
+    Commit<A, R>? commit,
+    String? name,
+  }) => ._(.latest, body, commit, name);
 
   /// Waits until calls pause for [delay], then sends only the last one. A
   /// request in flight finishes first, so writes reach the server in order.
@@ -61,15 +101,23 @@ final class Mutation<A, R>._(
     Future<R> Function(A) body, {
     Commit<A, R>? commit,
     Duration delay = const Duration(seconds: 1),
-  }) => ._(.autosave, body, commit, delay);
+    String? name,
+  }) => ._(.autosave, body, commit, name, delay);
 
   /// Every call runs at once. Use it when calls cannot affect each other.
-  factory parallel(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
-      ._(.parallel, body, commit);
+  factory parallel(
+    Future<R> Function(A) body, {
+    Commit<A, R>? commit,
+    String? name,
+  }) => ._(.parallel, body, commit, name);
 
   /// Receives every failure published by a mutation or a query, for example to
   /// send it to a crash reporter. Obsolete failures are not reported.
   static void Function(Object error, StackTrace stack)? onError;
+
+  /// Receives the start and the end of every call, including the requests of
+  /// queries. Pass [logActivity] to read them in DevTools.
+  static void Function(Activity activity)? onActivity;
 
   final _running = Signal(false);
   final _error = Signal<Object?>(null);
@@ -85,7 +133,30 @@ final class Mutation<A, R>._(
   Readable<Object?> get error => _error;
 
   /// Starts the mutation. Prefer calling it directly, as in `save(text)`.
-  Future<MutationResult<R>> run(A arg) async {
+  Future<MutationResult<R>> run(A arg) =>
+      onActivity == null ? _run(arg) : _report(arg);
+
+  Future<MutationResult<R>> _report(A arg) async {
+    final watch = clock.stopwatch()..start();
+    void report(MutationResult<R>? result) => publish(
+      () => untracked(
+        () => onActivity?.call((
+          name: _name ?? '$runtimeType',
+          arg: arg,
+          result: result,
+          elapsed: watch.elapsed,
+        )),
+      ),
+    );
+    // The call takes its place before the callback can make another one.
+    final running = _run(arg);
+    report(null);
+    final result = await running;
+    report(result);
+    return result;
+  }
+
+  Future<MutationResult<R>> _run(A arg) async {
     if (_policy == .exclusive && _active != 0) return const Dropped();
     if (_policy == .latest) _invalidate();
     final generation = _generation;

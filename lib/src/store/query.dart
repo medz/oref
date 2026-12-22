@@ -7,6 +7,16 @@ typedef _Options = ({
   Duration freshFor,
   Duration keepFor,
   int retries,
+  String? name,
+});
+
+/// Turns the data of a query into JSON and back. An empty list means that the
+/// data no longer exists.
+typedef _Codec<R> = ({
+  Storage storage,
+  String key,
+  List<Object?> Function(R data) encode,
+  R Function(List<Object?> json) decode,
 });
 
 typedef _Loaded<K, R> = ({K key, R data, DateTime at});
@@ -14,11 +24,14 @@ typedef _Loaded<K, R> = ({K key, R data, DateTime at});
 /// Tells a request with several steps that its result is no longer wanted.
 typedef _Obsolete = bool Function();
 
-typedef _Request<K, R> = ({
-  K key,
-  DateTime? at,
-  Future<R> Function(_Obsolete obsolete) fetch,
-});
+final class _Request<K, R>(
+  final K key,
+  final Future<R> Function(_Obsolete obsolete) fetch, {
+  final DateTime? at,
+}) {
+  @override
+  String toString() => '$key';
+}
 
 /// Remote data that follows a reactive key.
 ///
@@ -30,9 +43,11 @@ class Query<K extends Object, R>._(
   // Receives the current data when it is loaded again.
   final Future<R> Function(K key, R? previous, _Obsolete obsolete) _fetch,
   final _Options _options,
+  final _Codec<R>? _codec,
 ) {
   this {
     _store._queries.add(this);
+    if (_codec case final codec?) _saveWith(codec);
     Effect((onCleanup) {
       onCleanup(_stop);
       final key = _current.value;
@@ -55,11 +70,7 @@ class Query<K extends Object, R>._(
     });
   }
 
-  // Equal keys share one identity, so only a real change loads again.
-  late final _current = Computed<K?>.withPrevious((previous) {
-    final key = _key();
-    return key == previous ? previous : key;
-  });
+  late final _current = _distinct(_key);
   final _loaded = Signal<_Loaded<K, R>?>(null);
   final _cache = <K, _Loaded<K, R>>{};
   late _Request<K, R> _request;
@@ -76,6 +87,7 @@ class Query<K extends Object, R>._(
         at: request.at ?? clock.now(),
       );
     },
+    name: _options.name ?? '$runtimeType',
   );
 
   R? get data => _loaded.value?.data;
@@ -100,11 +112,7 @@ class Query<K extends Object, R>._(
 
   Future<void> _start(K key, [R? previous]) {
     _debounce?.cancel();
-    return _send((
-      key: key,
-      at: null,
-      fetch: (obsolete) => _fetch(key, previous, obsolete),
-    ));
+    return _send(_Request(key, (obsolete) => _fetch(key, previous, obsolete)));
   }
 
   // A write that outlives its store can still ask for a reload.
@@ -120,11 +128,38 @@ class Query<K extends Object, R>._(
         return await request.fetch(obsolete);
       } catch (_) {
         if (retry == _options.retries) rethrow;
-        await Future<void>.delayed(Duration(seconds: 1 << retry));
+        await Future<void>.delayed(_backoff(retry));
         if (obsolete()) rethrow;
       }
     }
   }
+
+  /// Saves what is shown and shows it again on the next start.
+  void _saveWith(_Codec<R> codec) => Saved(
+    codec.storage,
+    codec.key,
+    save: () => switch (_loaded.value) {
+      null => null,
+      (:final key, :final data, :final at) => {
+        'key': key,
+        'at': at.millisecondsSinceEpoch,
+        'data': codec.encode(data),
+      },
+    },
+    load: (dynamic json) {
+      final key = _current.value;
+      if (json == null || jsonEncode(json['key']) != jsonEncode(key)) return;
+      final data = json['data'] as List;
+      if (data.isEmpty) return;
+      final at = DateTime.fromMillisecondsSinceEpoch(json['at'] as int);
+      if (clock.now().difference(at) >= _options.keepFor) return;
+      _loaded.value = _cache[key!] = (
+        key: key,
+        data: codec.decode(data),
+        at: at,
+      );
+    },
+  );
 
   void _refreshIfStale() {
     if (_current.value case final key? when !loading) {
@@ -159,6 +194,7 @@ final class Pages<K extends Object, C extends Object, T>._(
   final Future<Paged<C, T>> Function(K key, C? cursor) _fetchPage,
   final List<T> Function(Iterable<T> items) _select,
   _Options options,
+  _Codec<List<Paged<C, T>>>? codec,
 ) extends Query<K, List<Paged<C, T>>> {
   this
     : super._(
@@ -167,6 +203,7 @@ final class Pages<K extends Object, C extends Object, T>._(
         (key, previous, obsolete) =>
             _fetchPages(_fetchPage, key, previous?.length ?? 1, obsolete),
         options,
+        codec,
       );
 
   /// Loads [count] pages in order, or fewer when the list became shorter.
@@ -198,10 +235,31 @@ final class Pages<K extends Object, C extends Object, T>._(
   Future<void> loadMore() async {
     if (!hasMore || loading) return;
     final (:key, :data, :at) = _loaded.value!;
-    await _send((
-      key: key,
-      at: at,
-      fetch: (_) async => [...data, await _fetchPage(key, data.last.next)],
-    ));
+    await _send(
+      _Request(
+        key,
+        (_) async => [...data, await _fetchPage(key, data.last.next)],
+        at: at,
+      ),
+    );
   }
 }
+
+List<Object?> Function(List<Paged<C, T>>) _encodePages<C, T>(
+  List<Object?> Function(List<T> items) encode,
+) =>
+    (pages) => [
+      for (final (:items, :next) in pages)
+        {'items': encode(items), 'next': next},
+    ];
+
+List<Paged<C, T>> Function(List<Object?>) _decodePages<C, T>(
+  T Function(Object? json) decode,
+) =>
+    (json) => [
+      for (final dynamic page in json)
+        (
+          items: [for (final item in page['items'] as List) decode(item)],
+          next: page['next'] as C?,
+        ),
+    ];

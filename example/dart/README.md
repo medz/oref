@@ -4,7 +4,7 @@ Run these programs from `example/dart` after [setting up the workspace](../READM
 Each program uses local data. Publishing also starts a short-lived loopback
 HTTP server.
 
-[Cart](#calculate-a-cart-total) · [Reading list](#filter-a-reading-list) · [Profile](#edit-a-profile) · [Publishing](#publish-an-article) · [Following](#follow-an-author) · [Search](#search-articles)
+[Cart](#calculate-a-cart-total) · [Reading list](#filter-a-reading-list) · [Profile](#edit-a-profile) · [Publishing](#publish-an-article) · [Following](#follow-an-author) · [Search](#search-articles) · [Offline](#edit-tasks-offline)
 
 ## Calculate a cart total
 
@@ -109,6 +109,23 @@ discarded.
 
 ```text
 Requests: [Flutter@0, Dart@0, Dart@2]
+```
+
+## Edit tasks offline
+
+```sh
+dart run bin/offline.dart
+```
+
+[TodoStore](lib/offline.dart) caches its list and queues its edits in files. The
+example completes a task without a network, starts again and then reconnects.
+
+```text
+Loaded: [Task 1, Task 2]
+Offline: [Task 1 ✓, Task 2], 1 waiting
+Failed: SocketException: offline
+Restarted: [Task 1 ✓, Task 2], 1 waiting
+Online: 0 waiting, server has {1: true, 2: false}
 ```
 
 ---

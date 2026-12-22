@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:oref/oref.dart';
 import 'package:oref/testing.dart';
 import 'package:test/test.dart';
@@ -98,6 +99,185 @@ void main() {
     final broken = FormModel<void>([name], () => throw StateError('send'));
     await expectLater(broken.submit(), throwsStateError);
     expect(broken.canSubmit, true);
+  });
+
+  test('a check waits for a pause and judges only the current value', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final user = Field(
+        '',
+        validate: (text) => text.length < 2 ? 'Short' : null,
+        check: checks.call,
+      );
+      void type(String text) => user.value = text;
+
+      type('a');
+      expect((user.error, user.checking), ('Short', false));
+      type('an');
+      type('ann');
+      async.elapse(const Duration(seconds: 1));
+      expect(checks.received, ['ann']);
+      expect((user.checking, user.valid), (true, true));
+      type('anna');
+      checks.succeed(0, 'Taken');
+      async.elapse(const Duration(seconds: 1));
+      expect((user.error, checks.received.last), (null, 'anna'));
+      checks.succeed(1, 'Taken');
+      async.flushMicrotasks();
+      expect((user.error, user.checking), ('Taken', false));
+      user.reset();
+      expect(user.error, null);
+    });
+  });
+
+  test('a value corrected by an observer is the one to check', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final user = Field('', check: checks.call);
+      Effect((_) {
+        if (user.value == 'Ann') untracked(() => user.value = 'ann');
+      });
+      user.value = 'Ann';
+      async.elapse(const Duration(seconds: 1));
+      expect(checks.received, ['ann']);
+    });
+  });
+
+  test('a submit drops a check that is still running', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final user = Field('', check: checks.call);
+      final form = FormModel([user], () async => const Committed(null));
+      user.value = 'ann';
+      async.elapse(const Duration(seconds: 1));
+      form.submit();
+      async.flushMicrotasks();
+      checks.succeed(0, 'Taken');
+      async.flushMicrotasks();
+      expect((user.error, user.checking, form.dirty), (null, false, false));
+    });
+  });
+
+  test('a saved value is not checked again', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final saves = FakeRequests<void, void>();
+      final user = Field('', check: checks.call);
+      final form = FormModel([user], () async {
+        await saves(null);
+        return const Committed(null);
+      });
+      user.value = 'ann';
+      form.submit();
+      user.value = 'anna';
+      user.value = 'ann';
+      async.elapse(const Duration(seconds: 1));
+      saves.succeed(0, null);
+      async.flushMicrotasks();
+      checks.succeed(0, 'Taken');
+      async.flushMicrotasks();
+      expect((form.dirty, user.error, user.checking), (false, null, false));
+    });
+  });
+
+  test('a finished check does not block a submit', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final user = Field('', check: checks.call);
+      final form = FormModel([user], () async => const Committed(null));
+      user.value = 'ann';
+      async.elapse(const Duration(seconds: 1));
+      checks.succeed(0, 'Taken');
+      async.flushMicrotasks();
+      expect((user.error, form.canSubmit), ('Taken', true));
+      form.submit();
+      async.flushMicrotasks();
+      expect((form.dirty, user.error), (false, null));
+    });
+  });
+
+  test('a check does not hide the answer to a submit', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final user = Field('', check: checks.call);
+      final form = FormModel(
+        [user],
+        () => Mutation.exclusive(requests.call).run('save'),
+        fieldErrors: (_) => {user: 'Refused'},
+      );
+      user.value = 'ann';
+      form.submit();
+      user.value = 'anna';
+      user.value = 'ann';
+      async.elapse(const Duration(seconds: 1));
+      requests.fail(0, 'refused');
+      async.flushMicrotasks();
+      checks.succeed(0, null);
+      async.flushMicrotasks();
+      expect((user.error, user.valid), ('Refused', false));
+    });
+  });
+
+  test('a rejection ignores a field that was not sent', () async {
+    final added = Field<String?>(null);
+    final lines = FieldList<Field<String?>>([], (row) => [row]);
+    final form = FormModel(
+      [lines],
+      () => Mutation.exclusive(requests.call).run('save'),
+      fieldErrors: (_) => {added: 'Unknown'},
+    );
+    final result = form.submit();
+    lines.add(added);
+    requests.fail(0, 'refused');
+    await result;
+    expect(added.valid, true);
+  });
+
+  test('a list saves the rows that were sent', () async {
+    Field<String> line(String text) =>
+        Field(text, validate: (text) => text.isEmpty ? 'Empty' : null);
+    final [a, b, c] = [line('a'), line('b'), line('')];
+    final lines = FieldList(
+      [a, b],
+      (row) => [row],
+      validate: (rows) => rows.isEmpty ? 'Add a line' : null,
+    );
+    final form = FormModel(
+      [lines],
+      () => Mutation.exclusive(requests.call).run('save'),
+      fieldErrors: (_) => {b: 'Unknown'},
+    );
+
+    lines.move(0, 1);
+    expect(lines.rows, [b, a]);
+    expect(form.dirty, true);
+    lines.reset();
+    lines.add(c);
+    expect((form.dirty, form.valid, c.error), (true, false, null));
+    await form.submit();
+    expect(c.error, 'Empty');
+    c.value = 'c';
+    lines.remove(a);
+
+    final rejected = form.submit();
+    requests.fail(0, 'server');
+    await rejected;
+    expect((b.error, form.error), ('Unknown', null));
+    b.value = 'B';
+
+    final saved = form.submit();
+    lines.remove(c);
+    requests.succeed(1, null);
+    await saved;
+    expect(lines.rows, [b]);
+    expect(form.dirty, true);
+    form.reset();
+    expect(lines.rows, [b, c]);
+    expect((b.value, form.dirty), ('B', false));
+    lines
+      ..remove(b)
+      ..remove(c);
+    expect(lines.error, 'Add a line');
   });
 
   test('a rule can depend on another field', () {

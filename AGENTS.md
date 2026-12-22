@@ -14,7 +14,7 @@ shorter.
 ## Structure
 
 - `lib/oref.dart`, `lib/flutter.dart` and `lib/testing.dart` are the public libraries.
-- `lib/src/` contains values, collections, effects, mutations, stores and forms.
+- `lib/src/` contains values, collections, effects, mutations, stores, forms and storage.
 - `lib/src/flutter/` contains the widgets.
 - `pilot/` is an unpublished app that tests the application layer against Riverpod.
 - `example/tasks/` shows local, shared and global state in Flutter.

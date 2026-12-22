@@ -101,6 +101,28 @@ the zone, while the request goes on.
 For other writes, a `Mutation` makes you choose what happens when calls overlap:
 `exclusive`, `queued`, `autosave`, `latest` or `parallel`.
 
+## Work offline and stay current
+
+```dart
+late final writes = outbox(
+  storage,
+  '$userId/writes',
+  isOffline: isNetworkError,
+);
+late final favorite = articles.update(
+  api.setFavorite,
+  (article, bool on) => article.copyWith(favorite: on),
+  name: 'favorite',
+  outbox: writes,
+);
+late final live = articles.live(() => userId, api.changes);
+```
+
+Edits made without a network stay visible, survive a restart and are sent in
+order later. A `Cache` shows the last list at once on the next start. Live
+changes reconnect by themselves. `Saved` keeps any other state, such as settings
+or a draft. See [saved, offline and live state](skills/oref-state-management/references/offline-and-live.md).
+
 ## Edit with a form
 
 ```dart
@@ -113,7 +135,8 @@ final form = FormModel([title], () => store.rename(id)(title.value));
 
 `form.submit()` shows every problem or sends the form. What someone types during
 the request is kept and still counts as unsaved. `TextFieldBuilder` connects a
-field to any text input.
+field to any text input. `check` asks the server while the user types, and a
+`FieldList` holds rows that the user adds and removes.
 
 ## Edit collections in place
 
@@ -177,6 +200,7 @@ existing app.
 | [Profile editor](example/dart/lib/profile.dart) | One model in [Flutter](example/flutter/lib/main.dart), [Jaspr](example/jaspr/web/main.dart) and [DartNative](example/dartnative/lib/profile_page.dart). |
 | [Article publishing](example/dart/bin/publish.dart) | Handle an HTTP 412 conflict, reload and retry. |
 | [Following an author](example/dart/bin/follow.dart) | Update two views at once and revert both on failure. |
+| [Offline tasks](example/dart/bin/offline.dart) | Edit without a network, restart, then send the edit. |
 | [Search and pagination](example/dart/bin/search.dart) | Keep late responses out of the current results. |
 
 The [example guide](example/README.md) lists the SDK requirements and run

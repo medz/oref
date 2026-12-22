@@ -58,6 +58,50 @@ Future<void> main() async {
 - For an edit page, enable the button with `form.dirty && form.canSubmit`.
 - `reset` returns to the saved copies.
 
+## Check a value while the user types
+
+```dart
+import 'package:oref/oref.dart';
+
+Field<String> userName(Future<bool> Function(String) isTaken) => Field(
+  '',
+  validate: (text) => text.length < 3 ? 'Too short' : null,
+  check: (text) async => await isTaken(text) ? 'Already taken' : null,
+);
+```
+
+The check starts once typing pauses and `validate` passes. Show `field.checking`
+next to the input. Its message appears in `field.error`, but the field stays
+`valid`. A check never holds up a submit, because the server must decide anyway. Return the same error through `fieldErrors`.
+
+## Edit a list of rows
+
+```dart
+import 'package:oref/oref.dart';
+
+typedef Line = ({Field<String> product, Field<int> count});
+
+Line newLine() => (product: Field(''), count: Field(1));
+
+final class OrderForm(final Future<void> Function(List<(String, int)>) save) {
+  final lines = FieldList(
+    [newLine()],
+    (Line line) => [line.product, line.count],
+    validate: (lines) => lines.isEmpty ? 'Add a product' : null,
+  );
+  late final _send = Mutation.exclusive(save);
+  late final form = FormModel(
+    [lines],
+    () => _send([
+      for (final (:product, :count) in lines.rows) (product.value, count.value),
+    ]),
+  );
+}
+```
+
+Call `add`, `insert`, `move` and `remove`, and build the view from `lines.rows`.
+Give each row widget an `ObjectKey(line.product)` so inputs follow their row.
+
 Connect text inputs with `TextFieldBuilder` in [Flutter](flutter.md). For other
 inputs, read `field.value` and assign to it. Keep a form in `Local` when one page
 owns it. Dirty checks use `==`, so give custom value types an equality.

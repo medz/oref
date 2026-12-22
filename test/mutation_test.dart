@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:oref/oref.dart';
 import 'package:oref/testing.dart';
@@ -164,6 +166,60 @@ void main() {
       expect(load.error.value, null);
     },
   );
+
+  test('activity reports the start and the end of a call', () async {
+    final activities = <Activity>[];
+    Mutation.onActivity = activities.add;
+    addTearDown(() => Mutation.onActivity = null);
+    final save = Mutation.exclusive(
+      (String text) async => throw StateError(text),
+      name: 'save',
+    );
+    await save('a');
+    final [start, end] = activities;
+    expect((start.name, start.arg, start.result), ('save', 'a', null));
+    expect(end.result, isA<Failed>());
+    logActivity(end);
+  });
+
+  test('an activity callback adds no dependency to its caller', () {
+    final verbose = Signal(false);
+    Mutation.onActivity = (_) => verbose.value;
+    addTearDown(() => Mutation.onActivity = null);
+    final load = Mutation.parallel((int _) async {});
+    var runs = 0;
+    final effect = Effect((_) {
+      runs++;
+      load(0);
+    });
+    verbose.value = true;
+    expect(runs, 1);
+    effect.dispose();
+  });
+
+  test('a call made by an activity callback comes after its cause', () async {
+    final sent = <int>[];
+    late final Mutation<int, void> save;
+    save = Mutation.queued((value) async => sent.add(value));
+    Mutation.onActivity = (activity) {
+      if (activity.arg == 1 && activity.result == null) save(2);
+    };
+    addTearDown(() => Mutation.onActivity = null);
+    await save(1);
+    await Future<void>.delayed(.zero);
+    expect(sent, [1, 2]);
+  });
+
+  test('a failing activity callback does not change the outcome', () async {
+    final failures = <Object>[];
+    Mutation.onActivity = (_) => throw StateError('log');
+    addTearDown(() => Mutation.onActivity = null);
+    await runZonedGuarded(() async {
+      final save = Mutation.exclusive((String text) async => text.length);
+      expect(await save('ab'), isA<Committed<int>>());
+    }, (error, _) => failures.add(error));
+    expect(failures, [isStateError, isStateError]);
+  });
 
   test('a mutation without an argument returns its value', () async {
     final load = Mutation.parallel((void _) async => 7);
