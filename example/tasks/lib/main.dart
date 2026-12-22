@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:oref_flutter/oref_flutter.dart';
+import 'package:oref/flutter.dart';
 
 // Global: one value for the whole program.
 final darkMode = Signal(false);

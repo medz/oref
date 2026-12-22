@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:oref/oref.dart';
+
+import '../effects.dart';
 
 /// Rebuilds when a value read synchronously by [builder] changes.
 class Watch(final WidgetBuilder builder, {super.key}) extends StatefulWidget {

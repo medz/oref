@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
-import 'package:oref/oref.dart';
 
+import '../effects.dart';
+import '../store.dart';
 import 'watch.dart';
 
 /// State that belongs to one place in the widget tree.

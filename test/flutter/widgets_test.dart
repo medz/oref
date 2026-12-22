@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oref_flutter/oref_flutter.dart';
+import 'package:oref/flutter.dart';
 
 void main() {
   testWidgets('local state survives rebuilds and stops with its widget', (

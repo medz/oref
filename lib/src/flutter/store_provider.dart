@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:oref/oref.dart';
+
+import '../store.dart';
 
 /// Creates a store for a subtree and disposes it with that subtree.
 class StoreProvider<T extends Store>({

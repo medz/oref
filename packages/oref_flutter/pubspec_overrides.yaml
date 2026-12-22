@@ -1,4 +1,0 @@
-# Develop against the core package in this repository.
-dependency_overrides:
-  oref:
-    path: ../..

@@ -1,4 +1,4 @@
-name: oref_flutter_tasks
+name: oref_tasks_example
 publish_to: none
 
 environment:
@@ -9,12 +9,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
-  oref_flutter:
-    path: ..
-
-dependency_overrides:
   oref:
-    path: ../../..
+    path: ../..
 
 dev_dependencies:
   flutter_test:
