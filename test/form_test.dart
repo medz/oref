@@ -56,6 +56,15 @@ void main() {
     expect(states.last, (null, 'offline'));
   });
 
+  test('a late rejection does not apply to a newer value', () async {
+    name.value = 'Ann';
+    final pending = form.submit();
+    name.value = 'Bo';
+    requests.fail(0, 'taken');
+    await pending;
+    expect((name.error, form.error, form.canSubmit), (null, null, true));
+  });
+
   test('a rule can depend on another field', () {
     final password = Field('');
     final repeat = Field(

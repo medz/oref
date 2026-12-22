@@ -104,6 +104,7 @@ final class Mutation<A, R>._(
       if (generation != _generation) return const Superseded();
       if (_policy == .autosave && call != _calls) {
         _active--;
+        _publish();
         return const Superseded();
       }
 
@@ -155,11 +156,11 @@ final class Mutation<A, R>._(
   }
 
   // A failing observer must not replace the outcome of the operation.
-  void _publish(void Function() change) {
+  void _publish([void Function()? change]) {
     try {
       batch(() {
         _running.value = _active != 0;
-        change();
+        change?.call();
       });
     } catch (error, stack) {
       Zone.current.handleUncaughtError(error, stack);

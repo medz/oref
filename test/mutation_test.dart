@@ -130,6 +130,21 @@ void main() {
     });
   });
 
+  test('an autosave replaced by a listener still stops running', () {
+    fakeAsync((async) {
+      final save = Mutation.autosave((String text) async {});
+      var nested = false;
+      save.running.addListener(() {
+        if (nested) return;
+        nested = true;
+        save('second');
+      });
+      save('first');
+      async.elapse(const Duration(seconds: 2));
+      expect(save.running.value, false);
+    });
+  });
+
   test('a mutation without an argument returns its value', () async {
     final load = Mutation.parallel((void _) async => 7);
     final result = await load();

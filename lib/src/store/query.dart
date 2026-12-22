@@ -11,7 +11,14 @@ typedef _Options = ({
 
 typedef _Loaded<K, R> = ({K key, R data, DateTime at});
 
-typedef _Request<K, R> = ({K key, DateTime? at, Future<R> Function() fetch});
+/// Tells a request with several steps that its result is no longer wanted.
+typedef _Obsolete = bool Function();
+
+typedef _Request<K, R> = ({
+  K key,
+  DateTime? at,
+  Future<R> Function(_Obsolete obsolete) fetch,
+});
 
 /// Remote data that follows a reactive key.
 ///
@@ -21,7 +28,7 @@ class Query<K extends Object, R>._(
   final Store _store,
   final K? Function() _key,
   // Receives the current data when it is loaded again.
-  final Future<R> Function(K key, R? previous) _fetch,
+  final Future<R> Function(K key, R? previous, _Obsolete obsolete) _fetch,
   final _Options _options,
 ) {
   this {
@@ -87,18 +94,22 @@ class Query<K extends Object, R>._(
     if (_current.value case final key?) await _start(key, _shown(key)?.data);
   }
 
-  Future<void> _start(K key, [R? previous]) =>
-      _load((key: key, at: null, fetch: () => _fetch(key, previous)));
+  Future<void> _start(K key, [R? previous]) => _load((
+    key: key,
+    at: null,
+    fetch: (obsolete) => _fetch(key, previous, obsolete),
+  ));
 
   Future<R> _withRetries(_Request<K, R> request) async {
     final attempt = ++_attempt;
+    bool obsolete() => attempt != _attempt;
     for (var retry = 0; ; retry++) {
       try {
-        return await request.fetch();
+        return await request.fetch(obsolete);
       } catch (_) {
         if (retry == _options.retries) rethrow;
         await Future<void>.delayed(Duration(seconds: 1 << retry));
-        if (attempt != _attempt) rethrow;
+        if (obsolete()) rethrow;
       }
     }
   }
@@ -140,7 +151,8 @@ final class Pages<K extends Object, C extends Object, T>._(
     : super._(
         store,
         key,
-        (key, previous) => _fetchPages(_fetchPage, key, previous?.length ?? 1),
+        (key, previous, obsolete) =>
+            _fetchPages(_fetchPage, key, previous?.length ?? 1, obsolete),
         options,
       );
 
@@ -149,11 +161,12 @@ final class Pages<K extends Object, C extends Object, T>._(
     Future<Paged<C, T>> Function(K key, C? cursor) fetch,
     K key,
     int count,
+    _Obsolete obsolete,
   ) async {
     final pages = <Paged<C, T>>[];
     do {
       pages.add(await fetch(key, pages.lastOrNull?.next));
-    } while (pages.last.next != null && pages.length < count);
+    } while (pages.last.next != null && pages.length < count && !obsolete());
     return pages;
   }
 
@@ -175,7 +188,7 @@ final class Pages<K extends Object, C extends Object, T>._(
     await _load((
       key: key,
       at: at,
-      fetch: () async => [...data, await _fetchPage(key, data.last.next)],
+      fetch: (_) async => [...data, await _fetchPage(key, data.last.next)],
     ));
   }
 }

@@ -33,7 +33,7 @@ abstract class Store() {
     Duration keepFor = _keepFor,
     int retries = 0,
   }) => run(
-    () => ._(this, key, (key, _) => fetch(key), (
+    () => ._(this, key, (key, _, _) => fetch(key), (
       debounce: debounce,
       freshFor: freshFor,
       keepFor: keepFor,

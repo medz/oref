@@ -98,7 +98,13 @@ final class FormModel<R>(
           }
         case Failed(:final error):
           final messages = _fieldErrors?.call(error) ?? const {};
-          messages.forEach((field, message) => field._reject(message));
+          for (final (index, field) in fields.indexed) {
+            // The server judged the value it was sent, not a newer one.
+            if (messages[field] case final message?
+                when field.value == sent[index]) {
+              field._reject(message);
+            }
+          }
           if (messages.isEmpty) _error.value = error;
         case Superseded() || Dropped():
       }

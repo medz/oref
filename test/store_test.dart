@@ -124,6 +124,16 @@ void main() {
     expect(store.reads.received.skip(2), [('inbox', null), ('inbox', 1)]);
   });
 
+  test('an obsolete reload stops asking for pages', () async {
+    await answer(0, [note('1', 'A')], next: 1);
+    store.list.loadMore();
+    await answer(1, [note('2', 'B')]);
+    store.list.invalidate();
+    store.folder.value = null;
+    await answer(2, [note('1', 'A')], next: 1);
+    expect(store.reads.received.length, 3);
+  });
+
   test('earlier data shows while it reloads, then expires', () {
     fakeAsync((async) {
       final store = NoteStore(freshFor: const Duration(minutes: 1))..list;
