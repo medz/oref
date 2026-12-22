@@ -323,6 +323,22 @@ void main() {
     });
   });
 
+  test('a disposed outbox does not overwrite its successor', () async {
+    final storage = MemoryStorage();
+    final first = Notes(storage)..pin;
+    await settle();
+    first.pin('1')(true);
+    await settle();
+    first.dispose();
+    final second = Notes(storage)..pin;
+    second.pin('2')(true);
+    await settle();
+    first.pins.succeed(0, null);
+    await settle();
+    expect(jsonDecode(storage.values['writes']!), hasLength(2));
+    second.dispose();
+  });
+
   test('writes that cannot be decoded are kept aside', () async {
     final storage = MemoryStorage({'writes': '[{'});
     final store = Notes(storage)..pin;

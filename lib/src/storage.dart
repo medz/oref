@@ -55,7 +55,9 @@ final class Saved(
   bool _stopped = false;
   late final _text = SavedText.of(_storage, key);
 
-  /// Completes when the saved copy was applied or there was none.
+  /// Completes when the saved copy was applied or there was none, and also when
+  /// it could not be read. `Mutation.onError` reports that, and the next change
+  /// replaces the saved copy.
   late final Future<void> ready;
 
   String _encode() => jsonEncode(_save());
@@ -78,6 +80,8 @@ final class SavedText._(final Storage _storage, final String _key) {
   static SavedText of(Storage storage, String key) =>
       (_open[storage] ??= {})[key] ??= ._(storage, key);
 
+  /// The latest one to use the key, for owners that must not both write.
+  Object? owner;
   String? _next;
   bool _writing = false;
 

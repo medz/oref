@@ -28,7 +28,8 @@ Future<void> main() async {
 
 `save` runs again when a value it reads changes. Create a `Saved` for a draft
 inside `Local` or a store, so saving stops with it. Change the key when the
-shape of the JSON changes. Never put passwords or tokens in plain storage.
+shape of the JSON changes. `ready` also completes when the saved copy could not be
+read. `Mutation.onError` reports that, and the next change replaces the copy. Never put passwords or tokens in plain storage.
 
 ## Show data at once, edit offline and follow the server
 
@@ -128,7 +129,8 @@ connectivity.onConnectivityChanged.listen(
   saved. Set `Mutation.onError` to hear about a failed save. If the app ends before
   a save, an edit can be lost, or an answered one can be sent again.
 - If the saved writes cannot be read, the outbox tries again and holds back new ones.
-  Text that it cannot decode moves to the key of the outbox plus `.unreadable`.
+  Text that it cannot decode moves to the key of the outbox plus `.unreadable`, so do
+  not use that key for anything else.
 - Keep the outbox in a store that lives as long as the app, not in one that a page
   creates and disposes. Two outboxes with one key overwrite each other.
 - `isOffline` must recognize the errors of the HTTP client for a missing network

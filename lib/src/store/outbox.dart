@@ -25,6 +25,7 @@ final class Outbox._(
       onCleanup(() => _retry?.cancel());
       if (Store.online.value) untracked(_send);
     });
+    _text.owner = this;
     _restore();
   }
 
@@ -108,7 +109,8 @@ final class Outbox._(
 
   void _update(List<_Waiting> waiting) {
     final text = jsonEncode(waiting);
-    if (_loaded) _text.write(text);
+    // After a restart of the store, an old request must not replace new writes.
+    if (_loaded && _text.owner == this) _text.write(text);
     publish(() => _waiting.value = waiting);
   }
 

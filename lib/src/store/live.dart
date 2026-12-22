@@ -53,8 +53,9 @@ final class Live<Q extends Object, E>._(
       if (closed == _closed) _reopen(key, error);
       return;
     }
-    publish(() => _error.value = null);
     // Connecting or an observer of the error can close this.
+    if (closed != _closed) return;
+    publish(() => _error.value = null);
     if (closed != _closed) return;
     _events = changes.listen(
       (change) {

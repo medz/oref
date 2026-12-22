@@ -119,6 +119,23 @@ void main() {
     });
   });
 
+  test('a connect that changes the key keeps the error of the new one', () {
+    fakeAsync((async) {
+      final store = Room();
+      final key = Signal('a');
+      var attempts = 0;
+      final live = store.notes.live(() => key.value, (current) {
+        if (current == 'b') throw StateError('b');
+        if (attempts++ == 0) return Stream.error('closed');
+        key.value = 'b';
+        return const Stream.empty();
+      });
+      async.elapse(const Duration(seconds: 1));
+      expect(live.error, isStateError);
+      store.dispose();
+    });
+  });
+
   test('a late answer to an edit does not bring back a removed object', () {
     withRoom((async, room) {
       final renames = FakeRequests<String, Note>();
@@ -133,6 +150,15 @@ void main() {
       renames.succeed(0, note('1', 'B'));
       async.flushMicrotasks();
       expect(room.notes['1'], null);
+
+      rename('1')('C');
+      room.streams.single
+        ..add(const Removed('1'))
+        ..add(Changed(note('1', 'New')));
+      async.flushMicrotasks();
+      renames.succeed(1, note('1', 'C'));
+      async.flushMicrotasks();
+      expect(room.notes['1'], isNotNull, reason: 'it was announced again');
     });
   });
 

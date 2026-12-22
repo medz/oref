@@ -25,6 +25,7 @@ final class Collection<K extends Object, V extends Object>._(
   int _clock = 0;
   final _requests = <int>[];
   final _readAt = <K, int>{};
+  final _removals = <K, _Edit<K, V>>{};
 
   /// The object for [id], or null when it is not loaded or was deleted.
   V? operator [](K id) => _visible[id];
@@ -346,9 +347,12 @@ final class Collection<K extends Object, V extends Object>._(
       Removed(:final id) => (id, null),
     };
     _readAt[id] = ++_clock;
-    // Like an accepted delete, a removal also applies to answers under way.
+    // Like an accepted delete, a removal also applies to answers under way,
+    // unless the object is announced again.
+    _edits.remove(_removals.remove(id));
     if (entity == null) {
-      _edits.add(_Edit(id, (_) => null, false)..settled = ++_clock);
+      final removal = _Edit<K, V>(id, (_) => null, false)..settled = ++_clock;
+      _edits.add(_removals[id] = removal);
     }
     publish(() => _setServer(id, entity));
     _forgetEdits();
