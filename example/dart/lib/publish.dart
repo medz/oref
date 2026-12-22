@@ -2,47 +2,26 @@ import 'package:oref/oref.dart';
 
 import 'newsroom.dart';
 
-final class ArticleEditor(final NewsroomClient api) {
-  final _drafts = <String, Signal<Article>>{};
+typedef Publication = ({String channel, bool notify});
 
-  late final open = Command((String id) async => _accept(await api.fetch(id)));
-  late final publish = Command(_publish);
+final class Newsroom(final NewsroomClient api) extends Store {
+  final opened = Signal<String?>(null);
+  late final articles = collection((Article article) => article.id);
+  late final article = articles.one(() => opened.value, api.fetch);
 
-  Future<Article> _publish(
-    String id, {
-    required String channel,
-    required bool notify,
-  }) async {
-    final draft = _drafts[id]?.value;
-    if (draft == null || draft.channel != null) {
-      throw StateError('Open an unpublished draft first.');
-    }
-    final published = await api.publish(
-      draft,
-      channel: channel,
-      notify: notify,
-    );
-    _accept(published);
-    return published;
-  }
-
-  // Detail and list views keep their original reference across refreshes.
-  Readable<Article> _accept(Article article) {
-    final slot = _drafts[article.id] ??= Signal(article);
-    if (article.revision > slot.value.revision) slot.value = article;
-    return slot;
-  }
-}
-
-// One typed forwarding signature for the newsroom. Only this layer owns the
-// default for notify. No extension on Function or application names in Oref.
-typedef Publication<R> = Future<R> Function(
-  String id, {
-  required String channel,
-  required bool notify,
-});
-
-extension PublishCall<R> on Command<Publication<R>> {
-  Future<R> call(String id, {required String channel, bool notify = true}) =>
-      run((send) => send(id, channel: channel, notify: notify));
+  // The server checks the revision and answers with the published article.
+  late final publish = articles.update(
+    (id, Publication to) {
+      final article = articles[id]!;
+      if (article.channel != null) throw StateError('Already published.');
+      return api.publish(article, channel: to.channel, notify: to.notify);
+    },
+    (article, Publication to) => (
+      id: article.id,
+      title: article.title,
+      revision: article.revision,
+      channel: to.channel,
+    ),
+    optimistic: false,
+  );
 }

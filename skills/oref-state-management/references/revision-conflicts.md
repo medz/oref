@@ -7,60 +7,56 @@ the editor.
 
 ## Save against the revision the user saw
 
-This service uses increasing integer revisions for one document. The writer
-checks the expected revision before persisting or triggering any side effects.
-The editor keeps a stable observable for the base and exposes the conflict
-through the command's error.
+Keep the object that editing started from next to the draft, and send its
+revision. Do not read the revision from the shared copy when saving. A refresh
+in the background can advance that copy, and the server would then accept a
+draft written against older text.
 
 ```dart
 import 'package:oref/oref.dart';
 
-typedef Revision = ({int number, String text});
-typedef Write = Future<Revision> Function(int expected, String text);
+typedef Doc = ({String id, int revision, String text});
+typedef Draft = ({Doc base, String text});
 
 final class Conflict() implements Exception;
 
-final class Editor(Revision initial, final Write write) {
-  final _base = Signal(initial);
-  Readable<Revision> get base => _base;
-  final draft = Signal(initial.text);
-  late final save = Command(_save);
-
-  Future<void> _save() async {
-    final submitted = draft.value;
-    final saved = await write(_base.value.number, submitted);
-    if (saved.number > _base.value.number) _base.value = saved;
-  }
-
-  void reconcile(Revision remote, String merged) {
-    batch(() {
-      _base.value = remote;
-      draft.value = merged;
-    });
-  }
+final class DocStore(
+  final Future<Doc> Function(String id) fetch,
+  final Future<Doc> Function(Draft draft) write,
+) extends Store {
+  late final docs = collection((Doc doc) => doc.id);
+  late final doc = docs.one(() => 'plan', fetch);
+  late final save = docs.update(
+    (_, Draft draft) => write(draft),
+    (doc, Draft draft) =>
+        (id: doc.id, revision: doc.revision, text: draft.text),
+    optimistic: false,
+  );
 }
 
 Future<void> main() async {
-  const initial = (number: 1, text: 'Launch');
-  var remote = (number: 2, text: 'Friday launch');
-  final editor = Editor(initial, (expected, text) async {
-    if (expected != remote.number) throw Conflict();
-    return remote = (number: expected + 1, text: text);
+  Doc remote = (id: 'plan', revision: 1, text: 'Launch');
+  final store = DocStore((_) async => remote, (draft) async {
+    final (:base, :text) = draft;
+    if (base.revision != remote.revision) throw Conflict();
+    return remote = (id: base.id, revision: base.revision + 1, text: text);
   });
-  final detail = editor.base;
-  editor.draft.value = 'Launch at noon';
-  try {
-    await editor.save();
-  } on Conflict {
-    assert(editor.save.error.value is Conflict);
-    assert(detail.value == initial);
-    assert(editor.draft.value == 'Launch at noon');
-    // The user has compared the base, draft and latest remote text.
-    editor.reconcile(remote, 'Friday launch at noon');
-    await editor.save();
-  }
-  assert(detail.value == (number: 3, text: 'Friday launch at noon'));
-  assert(editor.save.error.value == null);
+  await store.doc.refresh();
+  final base = store.docs['plan']!;
+
+  // Someone else saves, and this device refreshes while the user types.
+  remote = (id: 'plan', revision: 2, text: 'Friday launch');
+  await store.doc.refresh();
+
+  final save = store.save('plan');
+  final result = await save((base: base, text: 'Launch at noon'));
+  assert(result is Failed && result.error is Conflict);
+
+  // The user compares the draft with the latest text before saving again.
+  final latest = store.docs['plan']!;
+  await save((base: latest, text: 'Friday launch at noon'));
+  assert(store.docs['plan'] == remote && remote.revision == 3);
+  store.dispose();
 }
 ```
 
@@ -74,14 +70,12 @@ Future<void> main() async {
    separately and let the user compare all three versions. If the latest
    version has already been published, offer the published view instead
    of repeating the publication.
-3. Apply the chosen merge and new base in one batch. Allow one resolution
-   at a time. If the draft or base changed during the comparison, present
+3. Load the new base, then replace the base and the merged draft in one
+   [batch](batching-and-tracking.md). An observer that saves must never see the
+   new base with the old draft. Allow one resolution at a time. If the draft or base changed during the comparison, present
    the updated inputs again before applying the choice.
 4. Retry with the refreshed precondition. Another conflict is possible.
    For irreversible effects such as notifications, make the server enforce
    deduplication when a success response might be lost.
 
-For multiple open documents, key the stable base signal by document ID.
-Update its value on acceptance so existing listeners stay connected.
-See [forms](modeling-state.md) for preserving edits made during the request
-and [concurrency](concurrency.md) for handling stale refreshes.
+See [forms](forms.md) for preserving edits made during the request.

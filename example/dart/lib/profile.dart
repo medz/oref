@@ -24,7 +24,7 @@ final class ProfileEditor(
   );
 
   late final status = Computed<SaveStatus>(() {
-    if (save.running.value) return .saving;
+    if (_save.running.value) return .saving;
     final current = draft.value;
     if (current.name.isEmpty) return .missingName;
     return current == _saved.value ? .saved : .unsaved;
@@ -32,12 +32,14 @@ final class ProfileEditor(
 
   late final canSave = Computed(() => status.value.canSave);
 
-  late final save = Command(() async {
-    final submitted = draft.value;
-    if (submitted.name.isEmpty) throw ArgumentError('Enter a name');
-    // Keep edits typed during the request. Only advance the saved snapshot.
-    _saved.value = await update(submitted);
-  });
+  // Keep edits typed during the request. Only advance the saved snapshot.
+  late final _save = Mutation.exclusive(
+    update,
+    commit: (_, saved) => _saved.value = saved,
+  );
+
+  Future<MutationResult<Profile>> save() async =>
+      canSave.value ? _save(draft.value) : const Dropped();
 }
 
 ProfileEditor demoEditor() {

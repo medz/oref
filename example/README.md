@@ -7,17 +7,18 @@ project has its own `pubspec.yaml`.
 | Project | Start here | What it shows |
 | --- | --- | --- |
 | [Dart](dart/README.md) | [Cart](dart/bin/cart.dart) | Batch changes, save drafts, roll back an optimistic update, retry a publish and paginate search results. |
+| [Tasks](tasks/lib/main.dart) | [One file](tasks/lib/main.dart) | Local, shared and global state in one Flutter app. Run `flutter run -d chrome` in `example/tasks`. |
 | [Flutter](#flutter) | [Profile form](flutter/lib/main.dart) | Pass a computed value directly to `ValueListenableBuilder`. |
 | [Jaspr](#jaspr) | [Web form](jaspr/web/main.dart) | Pass the same computed value to Jaspr's builder and handle form submission. |
 | [DartNative](dartnative/README.md) | [Save bar](dartnative/lib/profile_page.dart) | Read `editor.status.watch(context)` inside the widget that needs updates. |
 
 ## Dart workspace
 
-Dart 3.13 or later runs the core library, the [six CLI examples](dart/README.md)
+The Dart SDK that comes with Flutter 3.50 or later runs the core library, the [six CLI examples](dart/README.md)
 and the Jaspr client. Run these commands from the repository root.
 
 ```sh
-dart pub get
+flutter pub get
 dart run example/dart/bin/cart.dart
 dart run example/dart/bin/reading_list.dart
 dart run example/dart/bin/profile.dart

@@ -1,41 +1,35 @@
 # Testing and diagnostics
 
-Test the visible business transition that can fail. Use `Completer` to
-choose the order in which requests finish. Capture the state before and
-after each completion. Neither sleeps nor network access are needed.
+Test the visible business transition that can fail. `FakeRequests` from
+`package:oref/testing.dart` lets a test choose the order in which requests
+finish. Neither sleeps nor network access are needed.
 
 ## Reproduce a race and a cleanup bug
 
 Run the following in a Dart test file with `test` as a dev dependency.
-Attach an error expectation before completing a future with an error.
 
 ```dart
-import 'dart:async';
-
 import 'package:oref/oref.dart';
+import 'package:oref/testing.dart';
 import 'package:test/test.dart';
 
+final class Search(final Future<String> Function(String) find) extends Store {
+  final term = Signal('a');
+  late final result = query(() => term.value, find);
+}
+
 void main() {
-  test(
-    'an old failure reaches its caller without replacing a newer success',
-    () async {
-      final first = Completer<int>();
-      final second = Completer<int>();
-      final load = Command((int id) => id == 1 ? first.future : second.future);
-
-      final failure = StateError('Old request');
-      final old = expectLater(load(1), throwsA(same(failure)));
-      final recent = load(2);
-      second.complete(20);
-      expect(await recent, 20);
-      expect(load.running.value, isTrue);
-
-      first.completeError(failure);
-      await old;
-      expect(load.running.value, isFalse);
-      expect(load.error.value, isNull);
-    },
-  );
+  test('a late answer cannot replace the current one', () async {
+    final requests = FakeRequests<String, String>();
+    final search = Search(requests.call)..result;
+    addTearDown(search.dispose);
+    search.term.value = 'b';
+    requests.succeed(1, 'B');
+    requests.succeed(0, 'A');
+    await Future<void>.delayed(.zero);
+    expect(requests.received, ['a', 'b']);
+    expect(search.result.data, 'B');
+  });
 
   test('switching rooms releases the old subscription and leaving releases the last', () {
     final room = Signal('news');
@@ -62,10 +56,10 @@ void main() {
 | One action renders intermediate state | [Batch](batching-and-tracking.md) the synchronous writes after validation. |
 | An effect fires twice | Check whether a rebuild creates a second owner or an incidental read became a dependency. |
 | A listener fires after navigation | Match each registration to a removal and [dispose owned effects](effects-and-scopes.md). |
-| A spinner persists after a successful request | Check for an older outstanding call on the same [command](concurrency.md). |
-| The view shows the right error but the zone still reports it | Await the returned future and catch the expected failure in the event handler. |
-| A named argument disappears at a call site | Check imports and the inferred function type. Try [typed forwarding](commands.md). |
-| A cleared view fills with old data | Invalidate pending work on clear or isolate results [per query](search-and-pagination.md). |
+| A query never loads | It starts when first read. Check that its key is not null. |
+| A failure goes unnoticed | Mutations do not throw. Show `error`, or set `Mutation.onError`. |
+| A value flips back after an edit | The edit function toggles or increments. Make it [set a value](application-state.md). |
+| A cleared view fills with old data | Load it with a query whose key becomes null. |
 
 For a performance issue, count model recomputations, notifications and
 widget builds separately. A computed can evaluate and suppress a notification.

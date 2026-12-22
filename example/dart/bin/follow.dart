@@ -4,37 +4,32 @@ import 'package:oref_examples/follow.dart';
 Future<void> main() async {
   final subscriptions = <String>{};
   var offline = true;
-  final session = Following((id, next) async {
-    if (offline) throw StateError('offline');
-    if (next) {
-      subscriptions.add(id);
-    } else {
-      subscriptions.remove(id);
-    }
-  });
-
-  final list = session.author('lin', initial: false);
-  final detail = session.author('lin', initial: false);
-  final views = ReactiveScope();
-  views.run(() {
-    Effect((_) => print('List badge: ${list.following.value}'));
-    Effect(
-      (_) => print(
-        'Detail button: ${detail.following.value ? "Unfollow" : "Follow"}',
-      ),
-    );
-  });
+  final store = AuthorStore(
+    (id) async => (id: id, name: 'Lin', following: subscriptions.contains(id)),
+    (id, on) async {
+      if (offline) throw StateError('offline');
+      on ? subscriptions.add(id) : subscriptions.remove(id);
+    },
+  );
   try {
-    try {
-      await detail.toggle();
-    } on StateError {
-      print('Offline. Both views rolled back.');
+    store.opened.value = 'lin';
+    await store.author.refresh();
+    final following = Computed(() => store.authors['lin']!.following);
+    store.run(() {
+      Effect((_) => print('List badge: ${following.value}'));
+      Effect(
+        (_) => print('Detail: ${following.value ? "Unfollow" : "Follow"}'),
+      );
+    });
+
+    if (await store.follow('lin')(true) case Failed(:final error)) {
+      print('$error. Both views returned to the saved state.');
     }
 
     offline = false;
-    await Future.wait([list.toggle(), detail.toggle()]);
+    await [store.follow('lin')(true), store.follow('lin')(true)].wait;
     print('Subscriptions after two overlapping taps: $subscriptions');
   } finally {
-    views.dispose();
+    store.dispose();
   }
 }

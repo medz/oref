@@ -1,47 +1,36 @@
-import 'dart:async';
-
 import 'package:oref/oref.dart';
 import 'package:oref_examples/search.dart';
 
+const _catalog = ['Dart streams', 'Flutter forms', 'Dart isolates', 'Dart AOT'];
+
 Future<void> main() async {
-  const catalog = [
-    'Dart streams',
-    'Flutter forms',
-    'Dart isolates',
-    'Dart AOT',
-  ];
-  final slow = Completer<Page>();
   final requests = <String>[];
   final search = ArticleSearch((term, offset) async {
-    requests.add('$term@$offset');
-    if (term == 'Flutter') return slow.future;
-    final hits = catalog.where((title) => title.contains(term)).toList();
-    final titles = hits.skip(offset).take(2).toList();
-    final end = offset + titles.length;
-    return (titles: titles, next: end < hits.length ? end : null);
-  }, debounce: .zero);
+    requests.add('$term@${offset ?? 0}');
+    // The answer for Flutter arrives after the ones for Dart.
+    if (term == 'Flutter') await _pause(200);
+    final hits = _catalog.where((title) => title.contains(term)).toList();
+    final end = (offset ?? 0) + 2;
+    return (
+      items: hits.skip(offset ?? 0).take(2).toList(),
+      next: end < hits.length ? end : null,
+    );
+  }, debounce: const Duration(milliseconds: 20));
 
-  final view = Effect((_) {
-    final results = search.current.value;
-    if (results == null) return;
-    print('${results.term}: ${results.error.value ?? results.titles.value}');
-  });
   try {
+    search.run(() => Effect((_) => print(search.results.items)));
     search.keyword.value = 'Flutter';
-    final previous = search.current.value!;
-    await nextLoadingState(previous, true);
+    await _pause(50);
     search.keyword.value = 'Da';
     search.keyword.value = 'Dart';
-    final results = search.current.value!;
-    await nextLoadingState(results, false);
-    await Future.wait([results.loadMore(), results.loadMore()]);
-    final settled = nextLoadingState(previous, false);
-    slow.complete((titles: ['Flutter forms'], next: null));
-    await settled;
+    await _pause(50);
+    await [search.results.loadMore(), search.results.loadMore()].wait;
+    await _pause(200);
     print('Requests: $requests');
-    print('After stale response: ${results.titles.value}');
   } finally {
-    view.dispose();
     search.dispose();
   }
 }
+
+Future<void> _pause(int milliseconds) =>
+    Future.delayed(Duration(milliseconds: milliseconds));

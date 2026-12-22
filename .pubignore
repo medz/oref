@@ -13,5 +13,7 @@
 /.local/
 
 /AGENTS.md
+/ROADMAP.md
+/pilot/
 /renovate.json
 /skills_lint.yaml

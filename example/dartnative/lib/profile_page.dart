@@ -56,7 +56,7 @@ class _SaveBar(final ProfileEditor editor) extends StatelessWidget {
       children: [
         Text(status.message),
         FilledButton(
-          onPressed: status.canSave ? editor.save.call : null,
+          onPressed: status.canSave ? editor.save : null,
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xff007e72),
           ),

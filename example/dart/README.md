@@ -61,38 +61,18 @@ listens to `canSave` through the standard `ValueListenable<bool>` interface.
 dart run bin/publish.dart
 ```
 
-[ArticleEditor](lib/publish.dart) sends the draft revision in an HTTP `If-Match`
+[Newsroom](lib/publish.dart) sends the draft revision in an HTTP `If-Match`
 header. Another editor changes the headline, so the [local server](lib/newsroom.dart)
-rejects revision 1 with HTTP 412. The editor reloads revision 2 and publishes
-it to the tech channel. The original subscriber sees revision 3.
-
-The editor declares `late final publish = Command(_publish);` and Dart infers
-the method's full signature. After opening the latest draft, the caller can
-check `running` immediately and await the published `Article`.
+rejects revision 1 with HTTP 412. The store reloads revision 2 and publishes it
+to the tech channel. The server answers with revision 3, which becomes the
+shared copy.
 
 ```dart
-final sending = editor.publish(
-  '123',
-  channel: 'tech',
-  notify: false,
-);
-print(editor.publish.running.value);
-final article = await sending;
-print(article.channel); // tech
-```
-
-The example's `PublishCall` extension supplies the default for `notify` and
-works with any command that shares the signature. For a one-off call, use the
-original function through `run` without writing an extension.
-
-```dart
-await editor.publish.run((send) {
-  return send(
-    '123',
-    channel: 'tech',
-    notify: false,
-  );
-});
+final publish = store.publish('123');
+final result = await publish((channel: 'tech', notify: true));
+if (result case Failed(error: RevisionConflict())) {
+  await store.article.refresh();
+}
 ```
 
 The server listens on a temporary loopback port and closes on exit. The
@@ -109,17 +89,12 @@ Notifications queued: 0
 dart run bin/follow.dart
 ```
 
-[Following](lib/follow.dart) keeps one entry per author in a signed-in session.
-The feed and the profile page share that entry. Both show the change immediately
-and both roll back when the first write fails offline.
-
-```text
-Offline. Both views rolled back.
-```
+[AuthorStore](lib/follow.dart) keeps one copy of each author in a signed-in
+session. The feed and the profile page read that copy. Both show the change at
+once, and both return to the server's copy when the first write fails.
 
 Once the connection recovers, the example simulates a tap on both buttons at
-once. Only the first tap writes to the store. The final set of subscriptions
-is `{lin}`. A new session gets its own author directory.
+once. Only the first tap sends a request, and the subscriptions are `{lin}`.
 
 ## Search articles
 
@@ -127,21 +102,14 @@ is `{lin}`. A new session gets its own author directory.
 dart run bin/search.dart
 ```
 
-[ArticleSearch](lib/search.dart) gives each search its own results and cursor.
-Editing surrounding whitespace keeps the current pages and cursor. Changing
-the query or closing the page cancels the pending timer. Requests already
-in flight can finish, but they can only update their original results.
-
-The demo uses a local catalog and a zero-delay timer in place of the default
-300 ms debounce. It holds the Flutter response until both Dart pages arrive.
+[ArticleSearch](lib/search.dart) declares a paged query whose key is the trimmed
+search text. The query `Da` is replaced before the debounce ends, and two taps on
+"load more" send one request. The answer for `Flutter` arrives last and is
+discarded.
 
 ```text
 Requests: [Flutter@0, Dart@0, Dart@2]
 ```
-
-The intermediate query `Da` never reaches the catalog. Two requests for the
-next page produce a single read at offset 2. Even after the Flutter response
-arrives, the results are still `Dart streams`, `Dart isolates` and `Dart AOT`.
 
 ---
 

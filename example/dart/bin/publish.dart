@@ -4,36 +4,33 @@ import 'package:oref_examples/publish.dart';
 
 Future<void> main() async {
   final server = await LocalNewsroom.start();
-  final view = ReactiveScope();
+  final store = Newsroom(server.client);
   try {
-    final editor = ArticleEditor(server.client);
-    final article = await editor.open('123');
-    view.run(() {
-      Effect((_) {
-        final draft = article.value;
-        print(
-          'v${draft.revision} ${draft.title} [${draft.channel ?? "draft"}]',
-        );
-      });
-      Effect((_) {
-        if (editor.publish.running.value) {
-          print('Publishing…');
-        } else if (editor.publish.error.value is RevisionConflict) {
-          print('Publish rejected (HTTP 412). Reloading before retry.');
-        }
-      });
-    });
+    store.opened.value = '123';
+    await store.article.refresh();
+    store.run(
+      () => Effect((_) {
+        final (:revision, :title, :channel, id: _) = store.articles['123']!;
+        print('v$revision $title [${channel ?? "draft"}]');
+      }),
+    );
 
     server.revise('Dart at the edge, revised');
-    try {
-      await editor.publish('123', channel: 'tech');
-    } on RevisionConflict {
-      await editor.open('123');
-      await editor.publish('123', channel: 'tech', notify: false);
+    final publish = store.publish('123');
+    var result = await publish((channel: 'tech', notify: true));
+    if (result case Failed(error: RevisionConflict())) {
+      print('Publish rejected (HTTP 412). Reloading before retry.');
+      await store.article.refresh();
+      if (store.article.error case final error?) {
+        print('Not published, because the reload failed: $error');
+        return;
+      }
+      result = await publish((channel: 'tech', notify: false));
     }
+    if (result case Failed(:final error)) print('Not published: $error');
     print('Notifications queued: ${server.notifications.length}');
   } finally {
-    view.dispose();
+    store.dispose();
     await server.close();
   }
 }

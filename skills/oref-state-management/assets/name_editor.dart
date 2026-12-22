@@ -2,28 +2,22 @@ import 'package:oref/oref.dart';
 
 final class NameUnavailable() implements Exception;
 
-final class NameEditor(
-  final Future<void> Function(String) write,
-  final void Function(Object, StackTrace) report,
-) {
-  final name = Signal('');
-  late final save = Command(() => write(name.value.trim()));
-  late final ready = Computed(
-    () => !save.running.value && name.value.trim().isNotEmpty,
+final class NameEditor(final Future<void> Function(String) write) {
+  final name = Field(
+    '',
+    validate: (text) => text.trim().isEmpty ? 'Enter a name' : null,
   );
-  final message = Signal('');
+  late final _save = Mutation.exclusive(write);
+  late final form = FormModel(
+    [name],
+    () => _save(name.value.trim()),
+    fieldErrors: (error) =>
+        error is NameUnavailable ? {name: 'Choose another name'} : const {},
+  );
 
-  Future<void> submit() async {
-    if (!ready.value) return;
-    message.value = 'Saving…';
-    try {
-      await save();
-      message.value = 'Saved';
-    } on NameUnavailable {
-      message.value = 'Choose another name';
-    } catch (error, stack) {
-      message.value = 'Save failed. Try again.';
-      report(error, stack);
-    }
-  }
+  late final message = Computed(() {
+    if (form.submitting) return 'Saving…';
+    if (form.error != null) return 'Save failed. Try again.';
+    return name.error ?? (form.dirty ? 'Unsaved changes' : '');
+  });
 }

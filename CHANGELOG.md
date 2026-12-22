@@ -1,3 +1,31 @@
+## 4.0.0-dev.1
+
+Oref now covers local, shared and global state, remote data and forms in one
+package.
+
+- Add `package:oref/flutter.dart` with `Watch`, `Local`, `StoreProvider` and
+  `TextFieldBuilder`.
+- Add `Store` with `query`, `pages` and `collection`. Debounce, retries, fresh and
+  kept data, pagination and discarding late responses are built in.
+- Add collections with `one`, `pages`, `insert`, `update` and `delete`. Edits show
+  at once, revert on failure and combine with reads that overlap them. An edit
+  function that throws is skipped and reported to the zone. Its request goes on.
+- Add `Mutation` with `exclusive`, `queued`, `autosave`, `latest` and `parallel`.
+- Add `Field` and `FormModel` for validation, server errors and unsaved edits.
+- Add `package:oref/testing.dart` with `FakeRequests`.
+
+### Migrating from 3.x
+
+**Breaking changes.** Signals, computed values, effects and reactive collections
+are unchanged.
+
+- Installing Oref needs the Flutter SDK. Stay on 3.x where it is not available.
+- Replace `Command(_save)` with a `Mutation`. Use `Mutation.parallel` to keep the
+  old overlap behavior, or choose a stricter policy.
+- A mutation takes one argument. Use a record for several.
+- A mutation does not throw. Replace `try` and `catch` with a match on
+  `Committed(:final value)` and `Failed(:final error)`.
+
 ## 3.1.0
 
 - Add `ReactiveList`, `ReactiveMap` and `ReactiveSet` for in-place Dart

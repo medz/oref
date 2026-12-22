@@ -73,4 +73,4 @@ own disposal path. It does not suspend notifications from writes.
 For a network response, first await the data, then call `batch` around
 the related writes. A batch around an async closure ends as soon as the
 closure returns its future. For racing responses choose a
-[commit policy](concurrency.md) before writing anything.
+[commit policy](application-state.md) before writing anything.

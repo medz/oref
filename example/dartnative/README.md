@@ -16,7 +16,8 @@ The form fields keep their identity as the save bar changes. The
 
 Use a [DartNative SDK](https://dartnative.com/docs/getting-started/installation/)
 that bundles Dart 3.13 or later. **DartNative 1.13.1 bundles Dart 3.12.2.**
-Its standard `dn pub get` cannot resolve Oref and `alien_signals` yet.
+Its standard `dn pub get` cannot resolve Oref and `alien_signals` yet. Oref 4
+also needs the Flutter SDK during dependency resolution.
 
 With a compatible SDK, run the following from this directory. The first command
 creates the platform hosts once, keeping the existing Dart files and manifest.

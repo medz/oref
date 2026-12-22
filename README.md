@@ -1,84 +1,119 @@
 # ![Oref](assets/oref.svg)
 
 <p align="center">
-  <strong>Signals and async commands for Dart</strong><br>
+  <strong>State for Dart and Flutter, from one value to remote data</strong><br>
   <a href="#get-started">Get started</a> &nbsp;·&nbsp;
   <a href="example/README.md">Examples</a> &nbsp;·&nbsp;
   <a href="#agent-skill">Agent skill</a>
 </p>
 
-Oref brings reactive state to ordinary Dart classes. Store a value in a
-`Signal`, derive another with `Computed`, and wrap an async method in a
-`Command` to track progress and errors. Oref requires neither Flutter nor
-code generation.
+Oref covers the state of a Flutter app with one style: a local toggle, a shared
+cart, a paged list from a server and the form that edits it. There is no code
+generation, and a widget follows whatever it reads.
 
 ## Get started
 
 ```sh
-dart pub add oref
+flutter pub add oref
 ```
 
-### Keep edits made during a save
+```dart
+import 'package:oref/flutter.dart';
+```
 
-Someone taps **Save** and keeps typing. The button should stay disabled while
-the request runs, then turn back on if there are newer edits.
+### Local state
 
 ```dart
-import 'package:oref/oref.dart';
+Local(
+  create: () => Signal(0),
+  builder: (context, count) => TextButton(
+    onPressed: () => count.value++,
+    child: Text('${count.value}'),
+  ),
+)
+```
 
-class BioEditor(String initial) {
-  final bio = Signal(initial);
-  final _saved = Signal(initial);
+`create` runs once. The builder runs again when a value it reads changes.
 
-  late final save = Command(_save);
-  late final canSave = Computed(
-    () => !save.running.value &&
-        bio.value != _saved.value,
+### Shared state
+
+```dart
+final class CartStore() extends Store {
+  final prices = ReactiveList<int>([]);
+  late final total = Computed(() => prices.fold(0, (a, b) => a + b));
+}
+
+StoreProvider(
+  create: (_) => CartStore(),
+  child: const CartPage(),
+)
+
+// Anywhere below the provider:
+final cart = context.store<CartStore>();
+Watch((_) => Text('${cart.total.value}'));
+```
+
+The store lives as long as its provider. Give the provider a `ValueKey(userId)`
+to start again with each account.
+
+### Global state
+
+```dart
+final darkMode = Signal(false);
+
+Watch((_) => Text(darkMode.value ? 'Dark' : 'Light'));
+```
+
+## Load and edit remote data
+
+This store searches as you type, loads more pages, shares each article between
+screens and marks favorites before the server answers.
+
+```dart
+final class ArticleStore(final Api api) extends Store {
+  final term = Signal('');
+  late final articles = collection((Article article) => article.id);
+
+  late final results = articles.pages(
+    () => term.value.isEmpty ? null : term.value,
+    api.search,
+    debounce: const Duration(milliseconds: 300),
+    freshFor: const Duration(minutes: 1),
   );
 
-  Future<void> _save() async {
-    final text = bio.value;
-    await send(text);
-    _saved.value = text;
-  }
-}
-
-Future<void> send(String bio) async {
-  print('Saved $bio');
+  late final create = articles.insert(api.create);
+  late final delete = articles.delete(api.delete);
+  late final favorite = articles.update(
+    api.setFavorite,
+    (article, bool on) => article.copyWith(favorite: on),
+  );
 }
 ```
-
-`_save` remembers the text it sent. When the request finishes, it updates
-only `_saved`. The draft stays intact and `canSave` updates automatically.
-
-<details>
-<summary>Run the editor in a Dart program</summary>
-
-Add this `main` function to the same file. The `Effect` prints the button
-state whenever it changes.
 
 ```dart
-Future<void> main() async {
-  final editor = BioEditor('Reader');
-  final button = Effect((_) {
-    print(editor.canSave.value);
-  });
-
-  try {
-    editor.bio.value = 'Writer';
-    final pending = editor.save();
-    editor.bio.value = 'Editor';
-    await pending;
-  } finally {
-    button.dispose();
-  }
-}
+store.favorite(id)(true); // Shows at once. Reverts if the request fails.
+store.results.loadMore(); // Two taps send one request.
 ```
 
-The request saves **Writer**. The final value is `true` because **Editor**
-is still unsaved.
+Late responses, failed edits and reads that overlap an edit are handled for you.
+If the edit function itself throws, Oref skips that edit and reports the error to
+the zone, while the request goes on.
+For other writes, a `Mutation` makes you choose what happens when calls overlap:
+`exclusive`, `queued`, `autosave`, `latest` or `parallel`.
 
-</details>
+## Edit with a form
+
+```dart
+final title = Field(
+  article.title,
+  validate: (text) => text.isEmpty ? 'Enter a title' : null,
+);
+final form = FormModel([title], () => store.rename(id)(title.value));
+```
+
+`form.submit()` shows every problem or sends the form. What someone types during
+the request is kept and still counts as unsaved. `TextFieldBuilder` connects a
+field to any text input.
 
 ## Edit collections in place
 
@@ -123,55 +158,29 @@ reading list example keeps the order in a list of IDs, looks up titles
 by ID in a map and uses a set to remember which articles you have read.
 Run `dart run example/dart/bin/reading_list.dart` from the repository root.
 
-## Use the same model in Flutter
+## Use it outside widgets
 
-Every `Readable<T>` implements `ValueListenable<T>` from
-[listen](https://pub.dev/packages/listen). On Flutter versions that use
-the same interface, pass `editor.canSave` directly to `ValueListenableBuilder`.
+`package:oref/oref.dart` has everything except the widgets and does not import
+Flutter, so models run in plain Dart tests and in Jaspr. Installing the package
+needs the Flutter SDK.
 
-```dart
-ValueListenableBuilder(
-  valueListenable: editor.canSave,
-  builder: (_, enabled, _) {
-    return FilledButton(
-      onPressed: enabled
-          ? editor.save.call
-          : null,
-      child: const Text('Save'),
-    );
-  },
-)
-```
+Every value implements `ValueListenable` from [listen](https://pub.dev/packages/listen).
+Pass one to `ValueListenableBuilder` to try Oref in a single widget of an
+existing app.
 
 ## Explore the examples
 
-Start with the [cart](example/dart/bin/cart.dart) for signals, computed values
-and batching. Then try editing the same [profile](example/dart/lib/profile.dart)
-in [Flutter](example/flutter/lib/main.dart), [Jaspr](example/jaspr/web/main.dart)
-or [DartNative](example/dartnative/lib/profile_page.dart). Only the view changes.
-
-| Dart workflow | What to watch |
+| Example | What to watch |
 | --- | --- |
-| [Reading list](#edit-collections-in-place) | Track article order, title lookups and read status independently. |
-| [Profile editor](example/dart/lib/profile.dart) | Save a snapshot while keeping newer edits. |
-| [Article publishing](example/dart/bin/publish.dart) | Handle an HTTP 412 conflict, reload the draft and retry. |
-| [Following an author](example/dart/lib/follow.dart) | Update two views optimistically and roll both back on failure. |
-| [Search and pagination](example/dart/lib/search.dart) | Debounce input and keep late responses out of the current results. |
+| [Tasks](example/tasks/lib/main.dart) | Local, shared and global state in one Flutter app. |
+| [Articles](pilot/lib/articles/oref_app.dart) | Search, create, edit and delete with a form. [Compare it with Riverpod](pilot/README.md). |
+| [Profile editor](example/dart/lib/profile.dart) | One model in [Flutter](example/flutter/lib/main.dart), [Jaspr](example/jaspr/web/main.dart) and [DartNative](example/dartnative/lib/profile_page.dart). |
+| [Article publishing](example/dart/bin/publish.dart) | Handle an HTTP 412 conflict, reload and retry. |
+| [Following an author](example/dart/bin/follow.dart) | Update two views at once and revert both on failure. |
+| [Search and pagination](example/dart/bin/search.dart) | Keep late responses out of the current results. |
 
 The [example guide](example/README.md) lists the SDK requirements and run
 commands for each project.
-
-## How it works
-
-- **Values** use [alien_signals](https://pub.dev/packages/alien_signals) for
-  dependency tracking and caching. A computed value tracks only the inputs it
-  reads on its current branch.
-- **Effects** run immediately and again when their dependencies change. Call
-  `dispose()` to stop one effect or group several in a `ReactiveScope`.
-- **Commands** expose `running` and `error` as read-only values. Listener
-  failures leave each call's result or exception intact. Direct calls support
-  up to two required positional arguments. For named arguments, use `run` or
-  share a typed `call` extension as in the [publishing example](example/dart/lib/publish.dart).
 
 ## Agent skill
 
@@ -181,10 +190,9 @@ From a project that depends on Oref, install its [Dart package skill](https://da
 dart run skills@ get --package oref
 ```
 
-Browse the [skill index](skills/oref-state-management/SKILL.md) or go straight
-to [typed commands](skills/oref-state-management/references/commands.md),
-[out-of-order responses](skills/oref-state-management/references/concurrency.md)
-and [reducing rebuilds](skills/oref-state-management/references/performance.md).
+Browse the [skill index](skills/oref-state-management/SKILL.md) or go straight to
+[application state](skills/oref-state-management/references/application-state.md)
+and [forms](skills/oref-state-management/references/forms.md).
 
 ---
 
