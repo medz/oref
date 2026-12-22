@@ -73,6 +73,19 @@ void main() {
     expect(store.notes['1'], note('1', 'B'));
   });
 
+  test('an object returned by an edit is the newest copy', () async {
+    await answer(0, [note('1', 'A')]);
+    store.list.refresh();
+    final rename = store.notes.update(
+      (id, String title) async => note(id, '$title!'),
+      (note, String title) => (id: note.id, title: title, pinned: note.pinned),
+    );
+    await rename('1')('B');
+    expect(store.titles, ['B!']);
+    await answer(1, [note('1', 'A')]);
+    expect(store.titles, ['B!']);
+  });
+
   test('an older read cannot replace a newer one', () async {
     store.folder.value = 'archive';
     await answer(1, [note('1', 'new')]);

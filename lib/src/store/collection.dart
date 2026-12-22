@@ -81,9 +81,7 @@ final class Collection<K extends Object, V extends Object>._(
     send,
     commit: (_, entity) {
       final id = _id(entity);
-      _readAt[id] = ++_clock;
-      _server[id] = entity;
-      _show(id);
+      _replace(id, entity);
       invalidate();
     },
   );
@@ -91,7 +89,8 @@ final class Collection<K extends Object, V extends Object>._(
   /// Edits objects, with one exclusive mutation per id.
   ///
   /// The edit shows at once unless [optimistic] is false. Set [reload] when it
-  /// can change which objects a list contains or their order.
+  /// can change which objects a list contains or their order. If [send] returns
+  /// the updated object, that becomes the server's copy.
   Mutation<A, void> Function(K id) update<A>(
     Future<void> Function(K id, A arg) send,
     V Function(V entity, A arg) apply, {
@@ -153,17 +152,28 @@ final class Collection<K extends Object, V extends Object>._(
 
   Future<void> _edit(_Edit<K, V> edit, Future<void> Function() send) async {
     _edits.add(edit);
+    final Object? result;
     try {
       _show(edit.id);
-      await send();
+      result = await (send() as Future<Object?>);
     } catch (_) {
       _edits.remove(edit);
       _show(edit.id);
       rethrow;
     }
     edit.settled = ++_clock;
-    _setServer(edit.id, edit.apply(_server[edit.id]));
+    if (result is V) {
+      _replace(edit.id, result);
+    } else {
+      _setServer(edit.id, edit.apply(_server[edit.id]));
+    }
     _forgetEdits();
+  }
+
+  // The answer to a write is newer than any read that is still running.
+  void _replace(K id, V entity) {
+    _readAt[id] = ++_clock;
+    _setServer(id, entity);
   }
 
   void _setServer(K id, V? entity) {
@@ -179,7 +189,7 @@ final class Collection<K extends Object, V extends Object>._(
     final entity = _apply(id, _server[id], (edit) => edit.pending);
     if (entity == null) {
       _visible.remove(id);
-    } else {
+    } else if (entity != _visible[id]) {
       _visible[id] = entity;
     }
   }

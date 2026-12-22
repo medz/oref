@@ -1,7 +1,7 @@
 # Streams and asynchronous cleanup
 
 Use a stream when the producer emits multiple events over time. Keep the
-latest display state in a signal. A [command](commands.md) is useful for a
+latest display state in a signal. A [mutation](application-state.md) is useful for a
 single operation with an eventual result, such as acknowledging an alert.
 
 ## Switch a live subscription
@@ -98,7 +98,7 @@ Future<void> main() async {
   switching into an async controller that awaits cancellation before
   opening the replacement. Expose an awaitable close method there.
 - A callback that already started async work can outlive its subscription.
-  Check a [generation or request identity](concurrency.md) before committing
+  Check a [generation or request identity](application-state.md) before committing
   any later result.
 - Decide whether stream errors should end the subscription or allow
   recovery. This example accepts a later event. Handle `onDone` explicitly

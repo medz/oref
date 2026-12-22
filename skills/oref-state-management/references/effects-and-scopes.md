@@ -46,7 +46,7 @@ Read the input while the callback is running and capture it for later.
 Register cleanup before returning. Cleanup runs before the next execution
 and on disposal, with multiple registrations in reverse order. Cancelling
 a timer only prevents a pending callback. An in-flight request still needs
-a [stale result policy](concurrency.md).
+a [stale result policy](application-state.md).
 
 ## Give related effects one owner
 

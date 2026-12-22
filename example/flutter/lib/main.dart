@@ -74,7 +74,7 @@ class _ProfileForm(final ProfileEditor editor) extends StatelessWidget {
               ),
             ),
             FilledButton(
-              onPressed: status.canSave ? editor.save.call : null,
+              onPressed: status.canSave ? editor.save : null,
               style: FilledButton.styleFrom(
                 backgroundColor: _teal,
                 disabledBackgroundColor: const Color(0xffe4eeec),

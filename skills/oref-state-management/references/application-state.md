@@ -1,9 +1,5 @@
 # Application state and remote data
 
-These APIs need a version of Oref that exports `Store`. Check the resolved
-package first. On earlier versions use [commands](commands.md) and guard
-responses as in [concurrency](concurrency.md).
-
 ## Choose where state lives
 
 | State | Owner |
@@ -24,57 +20,80 @@ typedef Article = ({String id, String title, bool favorite});
 
 abstract interface class Api() {
   Future<Paged<int, Article>> search(String term, int? cursor);
+  Future<Article> create(String title);
   Future<void> setFavorite(String id, bool on);
-  Future<void> rename(String id, String title);
+  Future<Article> rename(String id, String title);
+  Future<void> delete(String id);
 }
 
 final class ArticleStore(final Api api) extends Store {
   final term = Signal('');
-  final articles = Entities((Article article) => article.id);
+  late final articles = collection((Article article) => article.id);
 
-  late final results = pages(
+  late final results = articles.pages(
     () => term.value.isEmpty ? null : term.value,
-    articles.page(api.search),
+    api.search,
     debounce: const Duration(milliseconds: 300),
-    cacheFor: const Duration(minutes: 1),
+    freshFor: const Duration(minutes: 1),
   );
 
-  // With undo, the change shows at once and reverts if the request fails.
-  late final favorite = articles.edit(
+  late final create = articles.insert(api.create);
+  late final delete = articles.delete(api.delete);
+  late final favorite = articles.update(
     api.setFavorite,
-    apply: (article, bool on) =>
+    (article, bool on) =>
         (id: article.id, title: article.title, favorite: on),
-    undo: (article, bool on) =>
-        (id: article.id, title: article.title, favorite: !on),
   );
-
-  // Without undo, the change shows after the request succeeds.
-  late final rename = articles.edit(
+  late final rename = articles.update(
     api.rename,
-    apply: (article, String title) =>
+    (article, String title) =>
         (id: article.id, title: title, favorite: article.favorite),
+    optimistic: false,
   );
 }
 ```
 
 - Bind a list to `results.items`, `loading`, `error` and `hasMore`. Call
   `loadMore`, `refresh` and `retry` directly from controls.
-- A null key clears the data. A new key keeps the old data until its own
-  arrives, and late responses for old keys are discarded.
-- Read one article with `articles[id]`. Pass IDs between pages, not copies.
+- Items are IDs. Read one with `articles[id]` and pass IDs between pages.
 - Edit with `favorite(id)(true)`. Show `rename(id).running.value` and
   `rename(id).error.value` next to that article.
-- A read that overlaps an edit of the same entity leaves that entity alone.
-  Write `undo` for the changed field only, never as a restored snapshot.
-- Use `query` for a single object in place of `pages`.
+- Load one object with `articles.one(key, fetch)`. Use `query` and `pages` of
+  the store for data that is not a shared object.
+
+## What the library handles
+
+| Situation | Result |
+| --- | --- |
+| The key changes during a request | The late response is discarded |
+| A read overlaps an edit | New fields arrive and the edit stays |
+| An edit or delete fails | The server's copy shows again |
+| A create succeeds | Lists reload every page they had loaded |
+| Load more is tapped twice | One request |
+| An edit returns the object | That object becomes the server's copy |
+
+An edit function can run more than once. Make it set a value from its argument.
+Never toggle or increment inside it.
+
+## Choose how long data lasts
+
+`freshFor` avoids a new request. `keepFor`, five minutes by default, lets
+earlier data show at once while it reloads. A null key clears the data.
+`retries` is zero by default. Enable it for reads that may fail for a moment,
+and not where an error means that the request itself is wrong.
+
+Edits do not reload lists. Pass `reload: true` to `update` when the edit can
+change which objects a list contains or their order.
 
 ## Choose a policy for other writes
 
 | Policy | Overlapping call | Use |
 | --- | --- | --- |
 | `Mutation.exclusive` | Dropped | Submit, pay |
-| `Mutation.queued` | Runs next, in order | Audit log, ordered changes |
-| `Mutation.latest` | Supersedes the earlier one | Preview, validation |
+| `Mutation.queued` | Runs next, in order | Audit log |
+| `Mutation.autosave` | Only the last waiting call is sent | Notes, settings |
+| `Mutation.latest` | Supersedes the earlier one | Preview |
+| `Mutation.parallel` | Runs at once | Independent items |
 
 ```dart
 import 'package:oref/oref.dart';
@@ -83,26 +102,26 @@ Future<void> main() async {
   final draft = Signal('first');
   final saved = Signal('');
   final save = Mutation.exclusive(
-    (String text) => Future<void>.value(),
-    commit: (text, _) => saved.value = text,
+    (String text) async => text.length,
+    commit: (text, length) => saved.value = '$text $length',
   );
   final pending = save(draft.value);
   draft.value = 'second';
-  assert(await save(draft.value) == .dropped);
-  assert(await pending == .committed);
-  assert(saved.value == 'first');
+  assert(await save(draft.value) is Dropped);
+  if (await pending case Committed(:final value)) assert(value == 5);
+  assert(saved.value == 'first 5');
 }
 ```
 
-Publish results in `commit`. Writes made inside the request body run even when
-the call is obsolete.
+Pass the input as the argument, so the request and `commit` use what the user
+submitted. Publish results in `commit`. Writes made inside the request body run
+even when the call is obsolete. For several inputs, use a record.
 
 ## Handle failures
 
-A mutation or query does not throw. Show `error` in the view, and set
-`Mutation.onError` once at startup to report failures with their stack trace.
-Use [Command](commands.md) when the caller needs the returned value or the
-original exception.
+A mutation or query does not throw. Match on `Failed(:final error)` for the next
+step, or show `error` in the view. Set `Mutation.onError` once at startup to
+report failures with their stack trace.
 
 ## Own and dispose
 

@@ -1,6 +1,5 @@
 import 'package:jaspr/client.dart';
 import 'package:jaspr/dom.dart';
-import 'package:oref/oref.dart';
 import 'package:oref_examples/profile.dart';
 
 void main() {

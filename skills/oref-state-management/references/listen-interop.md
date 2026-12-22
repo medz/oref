@@ -1,7 +1,7 @@
 # Listenable interop
 
 `Readable<T>` implements `ValueListenable<T>` from `package:listen`. Signals,
-computed values, `command.running` and `command.error` all satisfy that
+computed values, form fields, `mutation.running` and `mutation.error` all satisfy that
 contract. Pass the object itself to compatible controls. Passing `.value`
 takes one snapshot.
 

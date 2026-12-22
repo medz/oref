@@ -95,4 +95,4 @@ void main() {
 This policy is useful for a preview while typing. Validate the actual input
 before submitting it. A computed that throws caches the failure and stack
 until a dependency changes. Repeated reads alone cannot retry a failed
-request. Keep I/O in a [command](commands.md) or [effect](effects-and-scopes.md).
+request. Keep I/O in a [query or mutation](application-state.md) or [effect](effects-and-scopes.md).
