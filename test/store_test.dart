@@ -187,33 +187,41 @@ void main() {
     },
   );
 
-  test('an edit that cannot be applied leaves the others in place', () async {
-    await answer(0, [note('1', 'A')]);
-    final renames = FakeRequests<String, void>();
-    final pins = FakeRequests<bool, Note>();
-    final rename = store.notes.update(
-      (_, String title) => renames(title),
-      (note, String title) => note.pinned
-          ? throw StateError('pinned')
-          : (id: note.id, title: title, pinned: false),
-    );
-    final pin = store.notes.update(
-      (_, bool on) => pins(on),
-      (note, bool on) => (id: note.id, title: note.title, pinned: on),
-    );
-    final failures = <Object>[];
-    await runZonedGuarded(() async {
-      final pinned = pin('1')(true);
-      final renamed = rename('1')('B');
-      expect(store.notes['1'], note('1', 'A', pinned: true));
-      renames.succeed(0, null);
-      await renamed;
-      pins.succeed(0, note('1', 'Saved', pinned: true));
-      expect(await pinned, isA<Committed<void>>());
-    }, (error, _) => failures.add(error));
-    expect(failures, everyElement(isStateError));
-    expect(store.notes['1'], note('1', 'Saved', pinned: true));
-  });
+  for (final pending in [true, false]) {
+    final state = pending ? 'pending' : 'accepted';
+    test('a failing $state edit leaves the others in place', () async {
+      await answer(0, [note('1', 'A')]);
+      final renames = FakeRequests<String, void>();
+      final pins = FakeRequests<bool, Note>();
+      final rename = store.notes.update(
+        (_, String title) => renames(title),
+        (note, String title) => note.pinned
+            ? throw StateError('pinned')
+            : (id: note.id, title: title, pinned: false),
+      );
+      final pin = store.notes.update(
+        (_, bool on) => pins(on),
+        (note, bool on) => (id: note.id, title: note.title, pinned: on),
+      );
+      final failures = <Object>[];
+      await runZonedGuarded(() async {
+        final pinned = pin('1')(true);
+        final renamed = rename('1')('B');
+        expect(store.notes['1'], note('1', 'A', pinned: true));
+        if (!pending) {
+          renames.succeed(0, null);
+          await renamed;
+        }
+        pins.succeed(0, note('1', 'Saved', pinned: true));
+        expect(await pinned, isA<Committed<void>>());
+        expect(store.notes['1'], note('1', 'Saved', pinned: true));
+        if (pending) renames.succeed(0, null);
+        await renamed;
+      }, (error, _) => failures.add(error));
+      expect(failures, everyElement(isStateError));
+      expect(store.notes['1'], note('1', 'Saved', pinned: true));
+    });
+  }
 
   test('a late create reply does not bring back a deleted object', () async {
     await answer(0, []);
