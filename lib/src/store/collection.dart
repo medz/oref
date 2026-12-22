@@ -159,20 +159,31 @@ final class Collection<K extends Object, V extends Object>._(
     _edits.add(edit);
     try {
       final result = await _send(edit, send);
-      _edits.remove(edit);
-      final entity = result is V
-          ? _replay(edit.id, result, started)
-          : edit.apply(_server[edit.id]);
-      edit.settled = ++_clock;
-      // Overlapping requests replay settled edits in the order they settled.
-      _edits.add(edit);
-      // The answer to a write is newer than any read that is still running.
-      if (result is V) _readAt[edit.id] = ++_clock;
-      publish(() => _setServer(edit.id, entity));
+      // The server accepted the edit, so a local failure must not deny that.
+      publish(() => _settle(edit, result, started));
     } finally {
       _requests.remove(started);
       _forgetEdits();
     }
+  }
+
+  void _settle(_Edit<K, V> edit, Object? result, int started) {
+    _edits.remove(edit);
+    final V? entity;
+    try {
+      entity = result is V
+          ? _replay(edit.id, result, started)
+          : edit.apply(_server[edit.id]);
+    } catch (_) {
+      _show(edit.id);
+      rethrow;
+    }
+    edit.settled = ++_clock;
+    // Overlapping requests replay settled edits in the order they settled.
+    _edits.add(edit);
+    // The answer to a write is newer than any read that is still running.
+    if (result is V) _readAt[edit.id] = ++_clock;
+    _setServer(edit.id, entity);
   }
 
   // Only a failure up to the server's answer takes the edit back.
