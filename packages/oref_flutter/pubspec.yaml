@@ -1,6 +1,6 @@
 name: oref_flutter
 description: Flutter state management with local, shared and global state in one style. Built on Oref signals, queries and mutations.
-version: 0.1.0
+version: 3.2.0
 repository: https://github.com/medz/oref/tree/main/packages/oref_flutter
 
 topics:

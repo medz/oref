@@ -37,7 +37,20 @@ the race, rollback and disposal code themselves.
 ## Milestones
 
 **1. Application layer.** Implemented on this branch and unreleased. Release
-`oref` 3.2.0 first, then `oref_flutter` 0.1.0, which depends on it.
+`oref` 3.2.0 first, then `oref_flutter` 3.2.0, which depends on it. The name
+`oref_flutter` already exists on pub.dev up to 0.3.2, is discontinued and
+belongs to the publisher `odroe.dev`. Confirm access and reactivate it first.
+
+The root ignore rules also hide nested packages from pub. Export the Flutter
+package and validate the copy. Without the local override, this also checks it
+against the released core:
+
+```sh
+mkdir -p build/oref_flutter
+git archive HEAD:packages/oref_flutter | tar -x -C build/oref_flutter
+rm build/oref_flutter/pubspec_overrides.yaml
+(cd build/oref_flutter && dart pub publish --dry-run)
+```
 
 **2. Forms.** Extend the pilot's title editor to several fields with sync and
 server validation, a dirty state and a reset. Done when the editor needs no
