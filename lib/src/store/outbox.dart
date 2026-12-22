@@ -25,13 +25,14 @@ final class Outbox._(
       onCleanup(() => _retry?.cancel());
       if (Store.online.value) untracked(_send);
     });
-    _text.owner = this;
+    _text.owner = _owner;
     _restore();
   }
 
   final _waiting = Signal<List<_Waiting>>(const []);
   final _actions = <String, ({_Send send, void Function(_Waiting) resume})>{};
   late final _text = SavedText.of(_storage, _key);
+  final _owner = Object();
   bool _loaded = false;
   bool _sending = false;
   int _failures = 0;
@@ -63,7 +64,7 @@ final class Outbox._(
   }
 
   Future<List<_Waiting>> _read() async {
-    final text = await _storage.read(_key);
+    final text = await _text.read();
     if (text == null) return const [];
     try {
       final saved = jsonDecode(text) as List;
@@ -110,7 +111,7 @@ final class Outbox._(
   void _update(List<_Waiting> waiting) {
     final text = jsonEncode(waiting);
     // After a restart of the store, an old request must not replace new writes.
-    if (_loaded && _text.owner == this) _text.write(text);
+    if (_loaded && _text.owner == _owner) _text.write(text);
     publish(() => _waiting.value = waiting);
   }
 

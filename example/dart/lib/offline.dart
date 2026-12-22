@@ -14,9 +14,14 @@ final class FileStorage(final Directory folder) implements Storage {
     return await file.exists() ? file.readAsString() : null;
   }
 
+  // Replaces the file in one step, so an interrupted write keeps the old one.
   @override
-  Future<void> write(String key, String value) =>
-      _file(key).writeAsString(value, flush: true);
+  Future<void> write(String key, String value) async {
+    final file = _file(key);
+    final next = File('${file.path}.next');
+    await next.writeAsString(value, flush: true);
+    await next.rename(file.path);
+  }
 }
 
 /// Stands in for a remote API that can become unreachable.

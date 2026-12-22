@@ -2,7 +2,8 @@
 
 Implement `Storage` once with what the app already uses, such as preferences, a
 file or a database. If `read` returns without a future, the first frame already
-shows the saved state.
+shows the saved state. A `write` must replace the old text in one step. With files,
+write a second file and rename it, so an interrupted write keeps the old text.
 
 ## Keep a value or a draft
 
@@ -137,6 +138,8 @@ connectivity.onConnectivityChanged.listen(
   and nothing else. A refusal by the server drops the write and reverts the edit.
 - The server can receive a write twice. Create the id of a new object in the app
   and let the server ignore an id it already has.
+- Never use the id of a deleted object again. A write queued for the old object would
+  reach the new one.
 - Give every action of an outbox its own name.
 - Mention every queued write in the constructor. An unknown name holds back the
   writes after it. Keep a name while an installed version may have it queued.

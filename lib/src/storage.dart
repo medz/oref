@@ -31,7 +31,7 @@ final class Saved(
   this {
     ready =
         guardSaved(() async {
-          final read = untracked(() => _storage.read(key));
+          final read = untracked(_text.read);
           // Waits only if it must, so the first frame can show the saved copy.
           final text = read is Future<String?> ? await read : read;
           if (text != null && !_changed && !_stopped) _restore(text);
@@ -80,27 +80,31 @@ final class SavedText._(final Storage _storage, final String _key) {
   static SavedText of(Storage storage, String key) =>
       (_open[storage] ??= {})[key] ??= ._(storage, key);
 
-  /// The latest one to use the key, for owners that must not both write.
+  /// A token of the latest one to use the key, for owners that must not both
+  /// write. It is not the owner itself, which must not outlive its store.
   Object? owner;
-  String? _next;
-  bool _writing = false;
+
+  /// The newest text while it is being written, or null.
+  String? _latest;
+
+  FutureOr<String?> read() => _latest ?? _storage.read(_key);
 
   Future<void> write(String text) async {
-    _next = text;
-    if (_writing) return;
-    _writing = true;
+    final writing = _latest != null;
+    _latest = text;
+    if (writing) return;
     // Changes made together need one write.
     await null;
-    while (_next != null) {
-      final text = _next!;
-      _next = null;
+    String? written;
+    while (written != _latest) {
+      written = _latest!;
       try {
-        await _storage.write(_key, text);
+        await _storage.write(_key, written);
       } catch (error, stack) {
         reportFailure(error, stack);
       }
     }
-    _writing = false;
+    _latest = null;
   }
 }
 

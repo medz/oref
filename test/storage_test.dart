@@ -323,6 +323,18 @@ void main() {
     });
   });
 
+  test('a successor sees a write that is still being saved', () async {
+    final storage = ManualStorage();
+    final first = Notes(storage)..pin;
+    await settle();
+    first.pin('1')(true);
+    first.dispose();
+    final second = Notes(storage)..pin;
+    await settle();
+    expect(second.pins.received, [('1', true)]);
+    second.dispose();
+  });
+
   test('a disposed outbox does not overwrite its successor', () async {
     final storage = MemoryStorage();
     final first = Notes(storage)..pin;
