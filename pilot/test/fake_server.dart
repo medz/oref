@@ -15,5 +15,3 @@ final class FakeServer<A, R>() {
   void succeed(int index, R value) => requests[index].$2.complete(value);
   void fail(int index) => requests[index].$2.completeError('offline');
 }
-
-Future<void> settle() => Future<void>.delayed(.zero);

@@ -7,13 +7,19 @@ values, reactive Dart collections, synchronous effects and typed async commands.
 The 3.x collections implement List, Map and Set directly and share the same
 alien_signals graph as Signal and Computed.
 The old 2.x runtime, Flutter integration, hooks, collections, async utilities,
-analyzer plugin, and DevTools extension are removed. Do not restore them or the
-closed resource RFC without a new explicit direction.
+analyzer plugin, and DevTools extension are removed. Do not restore them.
+An application layer (`Store`, `Query`, `Entities`, `Mutation`) and a separate
+`oref_flutter` package follow the direction in `ROADMAP.md`. They do not revive
+the closed resource RFC. Add a primitive only when the pilot app needs it and
+gets shorter.
 
 ## Structure
 
 - `lib/oref.dart` is the public entry point.
-- `lib/src/` contains values, collections, listener interop, effects, scopes and commands.
+- `lib/src/` contains values, collections, listener interop, effects, scopes, commands
+  and the application layer.
+- `packages/oref_flutter/` contains the Flutter bindings and their example.
+- `pilot/` is an unpublished app that tests the application layer against Riverpod.
 - `test/` exercises the public API.
 - `example/dart/` contains the CLI programs, shared models and business tests.
 - `example/jaspr/` shares the root Dart workspace with `example/dart/`.
@@ -31,6 +37,8 @@ closed resource RFC without a new explicit direction.
 - `dart run example/dart/bin/profile.dart` (see `example/README.md` for all examples)
 - `(cd example/jaspr && dart compile js web/main.dart -o web/main.dart.js)`
 - `(cd example/flutter && flutter pub get && flutter analyze --fatal-infos && flutter test)`
+- `(cd packages/oref_flutter && flutter pub get && flutter analyze --fatal-infos && flutter test)`
+  Repeat in `packages/oref_flutter/example` and `pilot`.
 - `dart pub publish --dry-run` (validation only, never publish without approval)
 
 ## Architecture

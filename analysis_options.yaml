@@ -3,6 +3,7 @@ include: analysis_options_shared.yaml
 analyzer:
   # Analyze independently resolved projects from their own package roots.
   exclude:
+    - packages/**
     - pilot/**
     - example/dartnative/**
     - example/flutter/**

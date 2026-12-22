@@ -5,6 +5,38 @@ Use a Flutter SDK whose `ValueListenableBuilder` accepts the shared
 example. It uses `material_ui` 1.1 for Material widgets. Keep the app's
 existing imports when they already expose the required widgets.
 
+## Prefer the Flutter package when it is available
+
+If the project depends on `oref_flutter`, import only that package. It exports
+Oref as well.
+
+| Need | Widget |
+| --- | --- |
+| State for one place in the tree | `Local(create: ..., builder: ...)` |
+| A store for a subtree | `StoreProvider(create: ..., child: ...)` |
+| Get that store | `context.store<CartStore>()` |
+| Rebuild when a value changes | `Watch((context) => ...)` |
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:oref_flutter/oref_flutter.dart';
+
+class const Counter({super.key}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Local(
+    create: () => Signal(0),
+    builder: (context, count) => GestureDetector(
+      onTap: () => count.value++,
+      child: Text('${count.value}'),
+    ),
+  );
+}
+```
+
+`context.store` does not subscribe. Read the store's values inside `Watch` or
+`Local`. A nested builder, such as the one of `ListView.builder`, runs later
+and needs its own `Watch`. The rest of this guide uses only the core package.
+
 ## Bind one region to a command
 
 Create the model once above the button. Pass the existing command from the

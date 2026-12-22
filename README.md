@@ -1,7 +1,7 @@
 # ![Oref](assets/oref.svg)
 
 <p align="center">
-  <strong>Signals and async commands for Dart</strong><br>
+  <strong>State for Dart and Flutter, from one value to remote data</strong><br>
   <a href="#get-started">Get started</a> &nbsp;·&nbsp;
   <a href="example/README.md">Examples</a> &nbsp;·&nbsp;
   <a href="#agent-skill">Agent skill</a>
@@ -123,25 +123,55 @@ reading list example keeps the order in a list of IDs, looks up titles
 by ID in a map and uses a set to remember which articles you have read.
 Run `dart run example/dart/bin/reading_list.dart` from the repository root.
 
-## Use the same model in Flutter
+## Load and edit remote data
 
-Every `Readable<T>` implements `ValueListenable<T>` from
-[listen](https://pub.dev/packages/listen). On Flutter versions that use
-the same interface, pass `editor.canSave` directly to `ValueListenableBuilder`.
+A `Store` keeps the data for a page or an account. This one searches as you
+type, loads more pages, shares each article between screens and marks
+favorites before the server answers.
 
 ```dart
-ValueListenableBuilder(
-  valueListenable: editor.canSave,
-  builder: (_, enabled, _) {
-    return FilledButton(
-      onPressed: enabled
-          ? editor.save.call
-          : null,
-      child: const Text('Save'),
-    );
-  },
+final class ArticleStore(final Api api) extends Store {
+  final term = Signal('');
+  final articles = Entities((Article article) => article.id);
+
+  late final results = pages(
+    () => term.value.isEmpty ? null : term.value,
+    articles.page(api.search),
+    debounce: const Duration(milliseconds: 300),
+    cacheFor: const Duration(minutes: 1),
+  );
+
+  late final favorite = articles.edit(
+    api.setFavorite,
+    apply: (article, bool on) => article.copyWith(favorite: on),
+    undo: (article, bool on) => article.copyWith(favorite: !on),
+  );
+}
+```
+
+Late responses, repeat taps, failed updates and reads that overlap a write are
+handled for you. For other writes, a `Mutation` makes you choose what happens
+when calls overlap. The [application state guide](skills/oref-state-management/references/application-state.md)
+covers both.
+
+## Use it in Flutter
+
+[`oref_flutter`](packages/oref_flutter/README.md) adds widgets for local and shared
+state. A builder follows whatever it reads.
+
+```dart
+Local(
+  create: () => Signal(0),
+  builder: (context, count) => TextButton(
+    onPressed: () => count.value++,
+    child: Text('${count.value}'),
+  ),
 )
 ```
+
+The core package also works alone. Every `Readable<T>` implements
+`ValueListenable<T>` from [listen](https://pub.dev/packages/listen), so you can
+pass `editor.canSave` to Flutter's own `ValueListenableBuilder`.
 
 ## Explore the examples
 

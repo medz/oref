@@ -1,18 +1,20 @@
 import 'dart:async';
 
-import 'package:oref/oref.dart';
+import 'effects.dart';
+import 'values.dart';
 
-enum Outcome() {
+/// How one [Mutation] call ended.
+enum MutationOutcome() {
   /// The request succeeded and its commit callback ran.
   committed,
 
-  /// The request or commit failed. See [PolicyCommand.error].
+  /// The request or commit failed. See [Mutation.error].
   failed,
 
-  /// A newer call or [PolicyCommand.cancel] made this call obsolete.
+  /// A newer call or [Mutation.cancel] made this call obsolete.
   superseded,
 
-  /// An exclusive command was already running.
+  /// An exclusive mutation was already running.
   dropped,
 }
 
@@ -27,12 +29,12 @@ typedef Commit<A, R> = void Function(A arg, R result);
 /// Applies an expected result immediately and returns how to undo it.
 typedef Optimistic<A> = void Function() Function(A arg);
 
-/// Prototype of a command whose overlap policy is part of its construction.
+/// An async write with a chosen policy for overlapping calls.
 ///
 /// The body performs the request and `commit` publishes its result. Obsolete
 /// calls never reach `commit` and never change [error]. Writes made inside the
 /// body bypass this guarantee.
-final class PolicyCommand<A, R>._(
+final class Mutation<A, R>._(
   final _Policy _policy,
   final Future<R> Function(A) _body, {
   final Commit<A, R>? _commit,
@@ -54,6 +56,10 @@ final class PolicyCommand<A, R>._(
   factory queued(Future<R> Function(A) body, {Commit<A, R>? commit}) =>
       ._(.queued, body, commit: commit);
 
+  /// Receives every failure published by a mutation or a query, for example to
+  /// send it to a crash reporter. Obsolete failures are not reported.
+  static void Function(Object error, StackTrace stack)? onError;
+
   final _running = Signal(false);
   final _error = Signal<Object?>(null);
   int _generation = 0;
@@ -67,7 +73,7 @@ final class PolicyCommand<A, R>._(
   Readable<Object?> get error => _error;
 
   /// Never throws for a failed request, so a UI event can ignore the future.
-  Future<Outcome> call(A arg) async {
+  Future<MutationOutcome> call(A arg) async {
     if (_policy == .exclusive && _active != 0) return .dropped;
     if (_policy == .latest) _invalidate();
     final generation = _generation;
@@ -115,15 +121,16 @@ final class PolicyCommand<A, R>._(
     _active = 0;
   }
 
-  Outcome _settle(void Function() change) {
-    var outcome = Outcome.committed;
+  MutationOutcome _settle(void Function() change) {
+    var outcome = MutationOutcome.committed;
     _active--;
     _publish(() {
       try {
         change();
-      } catch (error) {
+      } catch (error, stack) {
         outcome = .failed;
         _error.value = error;
+        onError?.call(error, stack);
       }
     });
     return outcome;

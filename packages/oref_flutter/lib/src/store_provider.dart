@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:oref/oref.dart';
 
-import 'store.dart';
-
 /// Creates a store for a subtree and disposes it with that subtree.
 class StoreProvider<T extends Store>({
   required final T Function(BuildContext context) create,
@@ -36,39 +34,16 @@ class _StoreScope<T extends Store>({
 }
 
 extension StoreContext on BuildContext {
-  T store<T extends Store>() =>
-      getInheritedWidgetOfExactType<_StoreScope<T>>()!.store;
-}
-
-/// Rebuilds when a value read synchronously by [builder] changes.
-class Watch(final WidgetBuilder builder, {super.key}) extends StatefulWidget {
-  @override
-  State<Watch> createState() => _WatchState();
-}
-
-class _WatchState() extends State<Watch> {
-  Effect? _reads;
-
-  // Each effect observes one build. Its rerun only asks for the next build.
-  @override
-  Widget build(BuildContext context) {
-    _reads?.dispose();
-    Widget? result;
-    _reads = untracked(
-      () => Effect((_) {
-        if (result == null) {
-          result = widget.builder(context);
-        } else {
-          setState(() {});
-        }
-      }),
-    );
-    return result!;
-  }
-
-  @override
-  void dispose() {
-    _reads?.dispose();
-    super.dispose();
+  /// The nearest store of type [T]. Read its values inside a `Watch`.
+  T store<T extends Store>() {
+    final scope = getInheritedWidgetOfExactType<_StoreScope<T>>();
+    if (scope == null) {
+      throw FlutterError(
+        'No StoreProvider<$T> found above $widget.\n'
+        'Wrap a parent widget, or the whole app, in '
+        'StoreProvider(create: (_) => $T(...), child: ...).',
+      );
+    }
+    return scope.store;
   }
 }

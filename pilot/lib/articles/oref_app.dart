@@ -1,9 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:oref/oref.dart';
+import 'package:oref_flutter/oref_flutter.dart';
 
-import '../kit/entities.dart';
-import '../kit/flutter.dart';
-import '../kit/store.dart';
 import 'shared.dart';
 
 final class ArticleStore(final ArticleApi api) extends Store {

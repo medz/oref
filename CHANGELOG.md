@@ -1,3 +1,13 @@
+## Unreleased
+
+- Add `Store` with `query` and `pages` for remote data that follows a reactive
+  key. Debounce, reuse for a set time, pagination and retry are built in.
+- Add `Mutation` for async writes. Choose `exclusive`, `queued` or `latest` for
+  overlapping calls and publish results in `commit`. `Command` is unchanged.
+- Add `Entities` to share remote objects between pages, edit them with optional
+  optimistic updates and keep older reads from replacing newer writes.
+- See the [application state guide](skills/oref-state-management/references/application-state.md).
+
 ## 3.1.0
 
 - Add `ReactiveList`, `ReactiveMap` and `ReactiveSet` for in-place Dart

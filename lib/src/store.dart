@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:oref/oref.dart';
 
-import 'command.dart';
+import 'effects.dart';
+import 'mutation.dart';
+import 'values.dart';
 
-/// Owns the queries of one session, page or editor.
+/// Owns the queries and effects of one session, page or editor.
 abstract class Store() {
   // A store created or first read during a build must outlive that build.
   final _scope = untracked(ReactiveScope.new);
@@ -21,9 +22,9 @@ abstract class Store() {
   );
 
   /// Loads a list page by page. A null cursor requests the first page.
-  Query<K, Page<C, T>> pages<K extends Object, C extends Object, T>(
+  Query<K, Paged<C, T>> pages<K extends Object, C extends Object, T>(
     K? Function() key,
-    Future<Page<C, T>> Function(K key, C? cursor) fetch, {
+    Future<Paged<C, T>> Function(K key, C? cursor) fetch, {
     Duration debounce = .zero,
     Duration cacheFor = .zero,
   }) => _scope.run(
@@ -38,10 +39,14 @@ abstract class Store() {
     ),
   );
 
+  /// Runs [setup] once. Effects it creates stop with this store.
+  R run<R>(R Function() setup) => _scope.run(setup);
+
   void dispose() => _scope.dispose();
 }
 
-typedef Page<C, T> = ({List<T> items, C? next});
+/// One page of a list. A null [next] cursor marks the last page.
+typedef Paged<C, T> = ({List<T> items, C? next});
 
 typedef _Loaded<K, R> = ({K key, R data, DateTime at});
 
@@ -82,7 +87,7 @@ final class Query<K extends Object, R>._(
   late (K, _Loaded<K, R>?) _request;
 
   // A request without a base starts over. Otherwise it extends the base.
-  late final _load = PolicyCommand.latest(
+  late final _load = Mutation.latest(
     ((K, _Loaded<K, R>?) request) {
       final (key, base) = _request = request;
       return _fetch(key, base?.data);
@@ -116,8 +121,9 @@ final class Query<K extends Object, R>._(
   }
 }
 
+/// Reading and extending a query created by [Store.pages].
 extension PagedQuery<K extends Object, C extends Object, T>
-    on Query<K, Page<C, T>> {
+    on Query<K, Paged<C, T>> {
   List<T> get items => data?.items ?? const [];
 
   /// False while the shown items belong to a previous key.

@@ -2,7 +2,7 @@
 name: oref-state-management
 description: >-
   Build, review and debug Dart state models with package:oref. Use for Oref
-  signals, reactive collections, computed values, effects, async commands, overlapping
+  signals, stores, queries, mutations, collections, computed values, effects, commands, overlapping
   requests and ValueListenable bindings in Flutter, Jaspr or DartNative.
 ---
 
@@ -20,7 +20,8 @@ public API. Keep the model independent of its UI framework.
    `Computed`. Read and write through `.value`. Expose `Readable<T>` when
    callers should only observe a value. For in-place edits, check whether
    the resolved package exports the [reactive collections](references/collections.md).
-3. Keep ordinary Dart methods. Wrap an async operation once, for example
+3. For remote data, prefer a [Store](references/application-state.md) when
+   the resolved package exports it. Otherwise keep ordinary Dart methods. Wrap an async operation once, for example
    `late final publish = Command(_publish);`. Read `publish.running.value`
    and `publish.error.value`. Await the call and handle its own failure.
 4. Subscribe where the value is consumed. Use `Effect` for external work
@@ -38,6 +39,7 @@ Read only the guides needed for the task. The Jaspr guide includes a
 
 | Task | Guide |
 | --- | --- |
+| Choose local, shared or global state, and load or edit remote data | [Application state](references/application-state.md) |
 | Keep a form draft separate from its saved snapshot | [Model ownership and forms](references/modeling-state.md) |
 | Update a list, map or set in place and observe specific rows | [Reactive collections](references/collections.md) |
 | Diagnose stale snapshots, branch changes or cached failures | [Signals and computed values](references/computed-values.md) |

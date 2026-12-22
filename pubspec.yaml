@@ -22,6 +22,7 @@ workspace:
 
 dependencies:
   alien_signals: ^2.5.2
+  clock: ^1.1.1
   listen: ^1.0.1
 
 dev_dependencies:

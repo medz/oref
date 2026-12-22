@@ -11,6 +11,10 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   material_ui: ^1.1.0
+  oref_flutter:
+    path: ../packages/oref_flutter
+
+dependency_overrides:
   oref:
     path: ..
 
