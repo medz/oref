@@ -102,20 +102,17 @@ final class Collection<K extends Object, V extends Object>._(
     Outbox? outbox,
     D Function(Object? json)? fromJson,
   }) {
-    Future<V> create(Future<V> Function() send) =>
-        _read(send, (entity) => [entity]);
-    void commit(Object? _, V _) => invalidate();
+    Future<V> create(Future<V> Function() send) async {
+      final entity = await _read(send, (entity) => [entity]);
+      invalidate();
+      return entity;
+    }
 
     if (outbox == null) {
-      return .exclusive(
-        (draft) => create(() => send(draft)),
-        commit: commit,
-        name: name,
-      );
+      return .exclusive((draft) => create(() => send(draft)), name: name);
     }
     final resumed = Mutation<_Waiting, V>.parallel(
       (entry) => create(() async => await entry.answer.future as V),
-      commit: commit,
       name: name,
     );
     final queue = outbox._action(
@@ -125,7 +122,6 @@ final class Collection<K extends Object, V extends Object>._(
     );
     return .parallel(
       (draft) => create(() async => await queue(null, draft) as V),
-      commit: commit,
       name: name,
     );
   }

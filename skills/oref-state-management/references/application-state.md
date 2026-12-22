@@ -126,6 +126,13 @@ A mutation or query does not throw. Match on `Failed(:final error)` for the next
 step, or show `error` in the view. Set `Mutation.onError` once at startup to
 report failures with their stack trace.
 
+An error thrown by the edit function of `update` takes another path. The server did
+not cause it, so the edit is skipped, the zone receives the error and the request
+goes on. The result can be `Committed` while the view shows the object without the
+edit. `Mutation.onError` does not receive it. Catch it with the zone or
+`PlatformDispatcher.onError`, fix the function, and call `refresh()` or set
+`reload: true` to load the object again.
+
 ## Own and dispose
 
 Create effects for a store with `run(() => Effect(...))`. `dispose` stops them,

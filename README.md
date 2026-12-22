@@ -96,6 +96,8 @@ store.results.loadMore(); // Two taps send one request.
 ```
 
 Late responses, failed edits and reads that overlap an edit are handled for you.
+If the edit function itself throws, Oref skips that edit and reports the error to
+the zone, while the request goes on.
 For other writes, a `Mutation` makes you choose what happens when calls overlap:
 `exclusive`, `queued`, `autosave`, `latest` or `parallel`.
 

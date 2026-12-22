@@ -8,7 +8,8 @@ package.
 - Add `Store` with `query`, `pages` and `collection`. Debounce, retries, fresh and
   kept data, pagination and discarding late responses are built in.
 - Add collections with `one`, `pages`, `insert`, `update` and `delete`. Edits show
-  at once, revert on failure and combine with reads that overlap them.
+  at once, revert on failure and combine with reads that overlap them. An edit
+  function that throws is skipped and reported to the zone. Its request goes on.
 - Add `Mutation` with `exclusive`, `queued`, `autosave`, `latest` and `parallel`.
 - Add `Field` and `FormModel` for validation, server errors and unsaved edits.
 - Add async checks with `check` and lists of rows with `FieldList`.
