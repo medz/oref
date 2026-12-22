@@ -53,7 +53,7 @@ final class Saved(
   bool _changed = false;
   bool _loaded = false;
   bool _stopped = false;
-  late final _text = SavedText(_storage, key);
+  late final _text = SavedText.of(_storage, key);
 
   /// Completes when the saved copy was applied or there was none.
   late final Future<void> ready;
@@ -71,7 +71,13 @@ final class Saved(
 }
 
 /// Writes the latest text for one key, one write at a time.
-final class SavedText(final Storage _storage, final String _key) {
+final class SavedText._(final Storage _storage, final String _key) {
+  static final _open = Expando<Map<String, SavedText>>();
+
+  /// Owners of one key share this, so a slow write cannot replace a later one.
+  static SavedText of(Storage storage, String key) =>
+      (_open[storage] ??= {})[key] ??= ._(storage, key);
+
   String? _next;
   bool _writing = false;
 
@@ -87,7 +93,7 @@ final class SavedText(final Storage _storage, final String _key) {
       try {
         await _storage.write(_key, text);
       } catch (error, stack) {
-        publish(() => Mutation.onError?.call(error, stack));
+        reportFailure(error, stack);
       }
     }
     _writing = false;
@@ -100,9 +106,12 @@ Future<void> guardSaved(Future<void> Function() restore) async {
   try {
     await restore();
   } catch (error, stack) {
-    publish(() => Mutation.onError?.call(error, stack));
+    reportFailure(error, stack);
   }
 }
+
+void reportFailure(Object error, StackTrace stack) =>
+    publish(() => Mutation.onError?.call(error, stack));
 
 /// Keeps loaded data in a [Storage], so it shows at once on the next start.
 ///

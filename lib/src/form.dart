@@ -28,8 +28,9 @@ sealed class FormPart() {
 /// fields and runs again when they change.
 ///
 /// `check` asks a server about a changed value that passed [validate], once
-/// changes pause for `checkDelay`. It is an early hint and never holds up a
-/// submit, so the server must still decide when it receives the form.
+/// changes pause for `checkDelay`. Its message shows in [error] as an early hint.
+/// It never affects [valid] or holds up a submit, so the server must still
+/// decide when it receives the form.
 final class Field<T>(
   T initial, {
   final String? Function(T value)? validate,
@@ -40,6 +41,7 @@ final class Field<T>(
   final _saved = Signal(initial);
   final _touched = Signal(false);
   final _rejection = Signal<String?>(null);
+  final _hint = Signal<String?>(null);
   late final _problem = Computed(
     () => validate?.call(_value.value) ?? _rejection.value,
   );
@@ -49,7 +51,7 @@ final class Field<T>(
       check,
       delay: _checkDelay,
       commit: (checked, message) {
-        if (checked == _value.value) _rejection.value = message;
+        if (checked == _value.value) _hint.value = message;
       },
     ),
   };
@@ -62,7 +64,7 @@ final class Field<T>(
       _value.value = next;
       _touched.value = true;
       _rejection.value = null;
-      _checks?.cancel();
+      _dropHint();
     });
     untracked(() {
       // An observer may have replaced the value that was just set.
@@ -81,14 +83,19 @@ final class Field<T>(
 
   /// The problem to show. Empty until the value changes or its form is
   /// submitted, so a new form does not open full of errors.
-  String? get error => _touched.value ? _problem.value : null;
+  String? get error => _touched.value ? _problem.value ?? _hint.value : null;
+
+  void _dropHint() {
+    _checks?.cancel();
+    _hint.value = null;
+  }
 
   @override
   void reset() => batch(() {
     _value.value = _saved.value;
     _touched.value = false;
     _rejection.value = null;
-    _checks?.cancel();
+    _dropHint();
   });
 
   @override
@@ -104,8 +111,8 @@ final class Field<T>(
     final sent = _value.value;
     return () {
       _saved.value = sent;
-      // The same applies to a check that started during the request.
-      if (_value.value == sent) _checks?.cancel();
+      // The same applies to a check that ran before or during the request.
+      if (_value.value == sent) _dropHint();
     };
   }
 
@@ -263,7 +270,9 @@ final class FormModel<R>(
     if (messages.isEmpty) _error.value = error;
     for (final MapEntry(key: field, value: message) in messages.entries) {
       // The server judged the value it was sent, not a newer one.
-      if (field.value == sent[field]) field._rejection.value = message;
+      if (sent.containsKey(field) && field.value == sent[field]) {
+        field._rejection.value = message;
+      }
     }
   }
 

@@ -71,8 +71,8 @@ Field<String> userName(Future<bool> Function(String) isTaken) => Field(
 ```
 
 The check starts once typing pauses and `validate` passes. Show `field.checking`
-next to the input. A check never holds up a submit, because the server must
-decide anyway. Return the same error through `fieldErrors`.
+next to the input. Its message appears in `field.error`, but the field stays
+`valid`. A check never holds up a submit, because the server must decide anyway. Return the same error through `fieldErrors`.
 
 ## Edit a list of rows
 

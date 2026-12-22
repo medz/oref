@@ -10,7 +10,7 @@ typedef _Send = Future<Object?> Function(Object? id, Object? arg);
 /// the write, which reveals the server's copy.
 ///
 /// Create one per key, in a store that lives as long as the app. Two at once
-/// overwrite each other's saved writes.
+/// overwrite each other's saved writes. Every name belongs to one action.
 ///
 /// The server can receive a write twice when its answer is lost, so give new
 /// objects their id in the app and make writes set values.
@@ -25,11 +25,48 @@ final class Outbox._(
       onCleanup(() => _retry?.cancel());
       if (Store.online.value) untracked(_send);
     });
-    guardSaved(() async {
-      final text = await _storage.read(_key);
-      if (text == null) return;
+    _restore();
+  }
+
+  final _waiting = Signal<List<_Waiting>>(const []);
+  final _actions = <String, ({_Send send, void Function(_Waiting) resume})>{};
+  late final _text = SavedText.of(_storage, _key);
+  bool _loaded = false;
+  bool _sending = false;
+  int _failures = 0;
+  Timer? _retry;
+
+  /// The number of writes the server has not answered yet. The storage receives
+  /// a write shortly after it is made. `Mutation.onError` reports a failed save.
+  int get pending => _waiting.value.length;
+
+  /// Nothing is saved or sent until this succeeds, so a failed read cannot
+  /// replace the writes that an earlier run left behind.
+  Future<void> _restore([int failures = 0]) async {
+    final List<_Waiting> restored;
+    try {
+      restored = await _read();
+    } catch (error, stack) {
+      reportFailure(error, stack);
+      await Future<void>.delayed(_backoff(failures));
+      return _store._disposed ? null : _restore(failures + 1);
+    }
+    publish(() => _waiting.value = [...restored, ..._waiting.value]);
+    restored.forEach(_resume);
+    _loaded = true;
+    // Restored writes are in the storage already, or were sent meanwhile.
+    if (_waiting.value.any((entry) => entry.order == 0)) {
+      _update(_waiting.value);
+    }
+    _send();
+  }
+
+  Future<List<_Waiting>> _read() async {
+    final text = await _storage.read(_key);
+    if (text == null) return const [];
+    try {
       final saved = jsonDecode(text) as List;
-      final restored = [
+      return [
         for (final (index, dynamic entry) in saved.indexed)
           _Waiting(
             entry['name'] as String,
@@ -38,32 +75,20 @@ final class Outbox._(
             index - saved.length,
           ),
       ];
-      publish(() => _waiting.value = [...restored, ..._waiting.value]);
-      restored.forEach(_resume);
-    }).whenComplete(() {
-      _loaded = true;
-      // Restored writes are in the storage already, or were sent meanwhile.
-      if (_waiting.value.any((entry) => entry.order == 0)) {
-        _update(_waiting.value);
-      }
-      _send();
-    });
+    } catch (error, stack) {
+      await _storage.write('$_key.unreadable', text);
+      reportFailure(error, stack);
+      return const [];
+    }
   }
-
-  final _waiting = Signal<List<_Waiting>>(const []);
-  final _actions = <String, ({_Send send, void Function(_Waiting) resume})>{};
-  late final _text = SavedText(_storage, _key);
-  bool _loaded = false;
-  bool _sending = false;
-  int _failures = 0;
-  Timer? _retry;
-
-  /// The number of writes the server has not answered yet.
-  int get pending => _waiting.value.length;
 
   /// Returns a function that queues a call of [send]. Calls saved by an earlier
   /// run of the app go to [resume].
-  _Send _action(String name, _Send send, void Function(_Waiting) resume) {
+  _Waiting Function(Object? id, Object? arg) _action(
+    String name,
+    _Send send,
+    void Function(_Waiting) resume,
+  ) {
     _actions[name] = (send: send, resume: resume);
     untracked(() {
       _waiting.value.where((entry) => entry.name == name).forEach(_resume);
@@ -75,7 +100,7 @@ final class Outbox._(
       final entry = _Waiting(name, id, jsonDecode(jsonEncode(arg)));
       _update([..._waiting.value, entry]);
       _send();
-      return entry.answer.future;
+      return entry;
     };
   }
 
@@ -88,9 +113,8 @@ final class Outbox._(
   }
 
   Future<void> _send() async {
-    if (_sending || !_loaded) return;
+    if (_sending || !_loaded || (_retry?.isActive ?? false)) return;
     _sending = true;
-    _retry?.cancel();
     while (pending != 0 && Store.online.value && !_store._disposed) {
       final entry = _waiting.value.first;
       // Its collection may not exist yet. Later writes can depend on this one.

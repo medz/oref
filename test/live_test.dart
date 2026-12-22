@@ -87,9 +87,7 @@ void main() {
       expect(room.streams.length, 2);
       async.elapse(const Duration(seconds: 1));
       expect(room.streams.length, 3);
-      room.streams[2].add(Changed(note('1', 'B')));
-      async.flushMicrotasks();
-      expect(room.live.error, null);
+      expect(room.live.error, null, reason: 'a quiet stream is no break');
     });
   });
 
@@ -101,6 +99,40 @@ void main() {
       room.streams.single.addError('lost');
       async.elapse(const Duration(minutes: 1));
       expect(room.streams.length, 1);
+    });
+  });
+
+  test('a connect that ends the store leaves no subscription', () {
+    fakeAsync((async) {
+      final store = Room();
+      final streams = [
+        for (var i = 0; i < 2; i++) StreamController<Change<String, Note>>(),
+      ];
+      var opened = 0;
+      store.notes.live(() => 'inbox', (_) {
+        if (opened == 1) store.dispose();
+        return streams[opened++].stream;
+      });
+      streams.first.addError('closed');
+      async.elapse(const Duration(seconds: 1));
+      expect((opened, streams.last.hasListener), (2, false));
+    });
+  });
+
+  test('a late answer to an edit does not bring back a removed object', () {
+    withRoom((async, room) {
+      final renames = FakeRequests<String, Note>();
+      final rename = room.notes.update(
+        (_, String title) => renames(title),
+        (note, String title) =>
+            (id: note.id, title: title, pinned: note.pinned),
+      );
+      rename('1')('B');
+      room.streams.single.add(const Removed('1'));
+      async.flushMicrotasks();
+      renames.succeed(0, note('1', 'B'));
+      async.flushMicrotasks();
+      expect(room.notes['1'], null);
     });
   });
 
@@ -141,10 +173,11 @@ void main() {
     runZonedGuarded(
       () => withRoom((async, room) {
         room.streams.single.addError('lost');
-        async.elapse(const Duration(seconds: 1));
+        async.flushMicrotasks();
         Effect((_) {
           if (room.live.error == null) throw StateError('view');
         });
+        async.elapse(const Duration(seconds: 1));
         room.streams.last.add(const Removed('1'));
         async.flushMicrotasks();
         expect(room.titles, isEmpty);

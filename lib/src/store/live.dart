@@ -38,25 +38,28 @@ final class Live<Q extends Object, E>._(
   Timer? _retry;
   final _opened = <Q>{};
   int _failures = 0;
+  int _closed = 0;
 
   /// The reason for the current break, or null while changes can arrive.
   Object? get error => _error.value;
 
   void _open(Q key) {
     final missedChanges = !_opened.add(key);
+    final closed = _closed;
     final Stream<E> changes;
     try {
       changes = _connect(key);
     } catch (error) {
-      return _reopen(key, error);
+      if (closed == _closed) _reopen(key, error);
+      return;
     }
+    publish(() => _error.value = null);
+    // Connecting or an observer of the error can close this.
+    if (closed != _closed) return;
     _events = changes.listen(
       (change) {
         _failures = 0;
-        publish(() {
-          _error.value = null;
-          _onChange(change);
-        });
+        _onChange(change);
       },
       onError: (Object error) => _reopen(key, error),
       onDone: () => _reopen(key, StateError('The stream closed.')),
@@ -73,6 +76,7 @@ final class Live<Q extends Object, E>._(
   }
 
   void _close() {
+    _closed++;
     _retry?.cancel();
     _events?.cancel();
     _failures = 0;

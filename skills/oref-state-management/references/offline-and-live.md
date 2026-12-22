@@ -124,12 +124,18 @@ connectivity.onConnectivityChanged.listen(
 
 - Writes run one at a time in the order they were made. `writes.pending` counts
   them.
+- The storage receives a write shortly after it is made, so `pending` does not mean
+  saved. Set `Mutation.onError` to hear about a failed save. If the app ends before
+  a save, an edit can be lost, or an answered one can be sent again.
+- If the saved writes cannot be read, the outbox tries again and holds back new ones.
+  Text that it cannot decode moves to the key of the outbox plus `.unreadable`.
 - Keep the outbox in a store that lives as long as the app, not in one that a page
   creates and disposes. Two outboxes with one key overwrite each other.
 - `isOffline` must recognize the errors of the HTTP client for a missing network
   and nothing else. A refusal by the server drops the write and reverts the edit.
 - The server can receive a write twice. Create the id of a new object in the app
   and let the server ignore an id it already has.
+- Give every action of an outbox its own name.
 - Mention every queued write in the constructor. An unknown name holds back the
   writes after it. Keep a name while an installed version may have it queued.
 - Pass `fromJson` when an argument is not a plain JSON value, such as a

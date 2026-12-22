@@ -180,6 +180,59 @@ void main() {
     });
   });
 
+  test('a finished check does not block a submit', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final user = Field('', check: checks.call);
+      final form = FormModel([user], () async => const Committed(null));
+      user.value = 'ann';
+      async.elapse(const Duration(seconds: 1));
+      checks.succeed(0, 'Taken');
+      async.flushMicrotasks();
+      expect((user.error, form.canSubmit), ('Taken', true));
+      form.submit();
+      async.flushMicrotasks();
+      expect((form.dirty, user.error), (false, null));
+    });
+  });
+
+  test('a check does not hide the answer to a submit', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final user = Field('', check: checks.call);
+      final form = FormModel(
+        [user],
+        () => Mutation.exclusive(requests.call).run('save'),
+        fieldErrors: (_) => {user: 'Refused'},
+      );
+      user.value = 'ann';
+      form.submit();
+      user.value = 'anna';
+      user.value = 'ann';
+      async.elapse(const Duration(seconds: 1));
+      requests.fail(0, 'refused');
+      async.flushMicrotasks();
+      checks.succeed(0, null);
+      async.flushMicrotasks();
+      expect((user.error, user.valid), ('Refused', false));
+    });
+  });
+
+  test('a rejection ignores a field that was not sent', () async {
+    final added = Field<String?>(null);
+    final lines = FieldList<Field<String?>>([], (row) => [row]);
+    final form = FormModel(
+      [lines],
+      () => Mutation.exclusive(requests.call).run('save'),
+      fieldErrors: (_) => {added: 'Unknown'},
+    );
+    final result = form.submit();
+    lines.add(added);
+    requests.fail(0, 'refused');
+    await result;
+    expect(added.valid, true);
+  });
+
   test('a list saves the rows that were sent', () async {
     Field<String> line(String text) =>
         Field(text, validate: (text) => text.isEmpty ? 'Empty' : null);

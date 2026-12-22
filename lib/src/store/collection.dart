@@ -121,7 +121,8 @@ final class Collection<K extends Object, V extends Object>._(
       resumed.run,
     );
     return .parallel(
-      (draft) => create(() async => await queue(null, draft) as V),
+      (draft) =>
+          create(() async => await queue(null, draft).answer.future as V),
       name: name,
     );
   }
@@ -202,29 +203,22 @@ final class Collection<K extends Object, V extends Object>._(
     A Function(Object? json)? fromJson,
   ) {
     if (outbox == null) return null;
-    final resumed = Mutation<_Waiting, void>.parallel(
-      (entry) => edit(
-        entry.id as K,
-        _restore(entry.arg, fromJson),
-        () => entry.answer.future,
-        entry.order,
-      ),
-      name: name,
+    // Applies what is sent, even if the caller changes its argument later.
+    Future<void> apply(_Waiting entry) async => edit(
+      entry.id as K,
+      _restore(entry.arg, fromJson),
+      () => entry.answer.future,
+      entry.order,
     );
     final queue = outbox._action(
       name!,
       (id, arg) => send(id as K, _restore(arg, fromJson)) as Future<Object?>,
-      resumed.run,
+      Mutation<_Waiting, void>.parallel(apply, name: name).run,
     );
     return (id, arg) {
-      Future<void> start() async {
-        final answer = queue(id, arg);
-        await edit(id, arg, () => answer, 0);
-      }
-
       // Observers can write too, so the queue and the edit come first.
       late final Future<void> done;
-      publish(() => done = start());
+      publish(() => done = Future.sync(() => apply(queue(id, arg))));
       return done;
     };
   }
@@ -352,12 +346,19 @@ final class Collection<K extends Object, V extends Object>._(
       Removed(:final id) => (id, null),
     };
     _readAt[id] = ++_clock;
+    // Like an accepted delete, a removal also applies to answers under way.
+    if (entity == null) {
+      _edits.add(_Edit(id, (_) => null, false)..settled = ++_clock);
+    }
     publish(() => _setServer(id, entity));
+    _forgetEdits();
     if (change is Added) invalidate();
   }
 
   void _setServer(K id, V? entity, [int? at]) {
-    _heardAt[id] = at ?? clock.now().millisecondsSinceEpoch;
+    // Rises with every change, even within one millisecond.
+    _heardAt[id] =
+        at ?? max(clock.now().millisecondsSinceEpoch, (_heardAt[id] ?? 0) + 1);
     if (entity == null) {
       _server.remove(id);
     } else {

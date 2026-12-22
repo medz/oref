@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:oref/oref.dart';
@@ -35,6 +36,24 @@ final class BrokenStorage() implements Storage {
   String? read(String key) => throw StateError('disk');
   @override
   void write(String key, String value) {}
+}
+
+final class LockedStorage(String saved) implements Storage {
+  final values = {'writes': saved};
+  bool locked = true;
+  @override
+  String? read(String key) => locked ? throw StateError('disk') : values[key];
+  @override
+  void write(String key, String value) => values[key] = value;
+}
+
+/// Finishes each write only when a test says so.
+final class ManualStorage() implements Storage {
+  final writes = FakeRequests<String, void>();
+  @override
+  String? read(String key) => null;
+  @override
+  Future<void> write(String key, String value) => writes(value);
 }
 
 final class Notes(final Storage storage) extends Store {
@@ -136,6 +155,23 @@ void main() {
       expect((count.value, errors.length), (0, 1));
     },
   );
+
+  test('writes of two owners of one key do not overlap', () async {
+    final storage = ManualStorage();
+    final scope = ReactiveScope();
+    final (first, second) = (Signal(0), Signal(0));
+    scope.run(() => save(storage, first));
+    first.value = 1;
+    await settle();
+    scope.dispose();
+    save(storage, second);
+    second.value = 2;
+    await settle();
+    expect(storage.writes.received, ['1']);
+    storage.writes.succeed(0, null);
+    await settle();
+    expect(storage.writes.received, ['1', '2']);
+  });
 
   test('a failing error callback does not stop later saves', () async {
     final failures = <Object>[];
@@ -271,6 +307,54 @@ void main() {
     expect(storage.written, isEmpty);
   });
 
+  test('writes that cannot be read yet are not replaced', () {
+    fakeAsync((async) {
+      final storage = LockedStorage('[{"name":"pin","id":"1","arg":true}]');
+      final store = Notes(storage)..pin;
+      store.pin('2')(true);
+      async.flushMicrotasks();
+      expect(store.pins.received, isEmpty);
+      storage.locked = false;
+      async.elapse(const Duration(seconds: 1));
+      expect(store.writes.pending, 2);
+      expect(store.pins.received, [('1', true)]);
+      expect(jsonDecode(storage.values['writes']!), hasLength(2));
+      store.dispose();
+    });
+  });
+
+  test('writes that cannot be decoded are kept aside', () async {
+    final storage = MemoryStorage({'writes': '[{'});
+    final store = Notes(storage)..pin;
+    store.pin('1')(true);
+    await settle();
+    expect(store.pins.received, [('1', true)]);
+    expect(storage.values['writes.unreadable'], '[{');
+    store.dispose();
+  });
+
+  test('a queued edit applies what is sent', () async {
+    final store = EmptyStore();
+    final sent = FakeRequests<List<String>, void>();
+    final notes = store.collection((Note note) => note.id);
+    notes.live(() => 'all', (_) => Stream.value(Changed(note('1', 'A'))));
+    final rename = notes.update(
+      (_, List<String> words) => sent(words),
+      (entity, List<String> words) => note(entity.id, words.join(' ')),
+      name: 'rename',
+      outbox: store.outbox(MemoryStorage(), 'names', isOffline: (_) => false),
+      fromJson: (json) => (json! as List).cast<String>(),
+    );
+    await settle();
+    final words = ['B'];
+    rename('1')(words);
+    words[0] = 'C';
+    sent.succeed(0, null);
+    await settle();
+    expect(notes['1'], note('1', 'B'));
+    store.dispose();
+  });
+
   test('restored edits stay below newer ones', () async {
     final storage = MemoryStorage();
     final first = Notes(storage)..list;
@@ -314,33 +398,35 @@ void main() {
     second.dispose();
   });
 
-  test('the newest cached copy of an object wins', () {
-    fakeAsync((async) {
-      final storage = MemoryStorage();
-      Query<String, String> open(Notes store) => store.notes.one(
-        () => '1',
-        (_) async => note('1', 'B'),
-        freshFor: const Duration(days: 1),
-        name: 'open',
-      );
-      final first = Notes(storage)..list;
-      first.reads.succeed(0, (items: [note('1', 'A')], next: null));
-      async.elapse(const Duration(seconds: 1));
-      first.dispose();
-      final second = Notes(storage);
-      open(second);
-      async.elapse(const Duration(seconds: 1));
-      second.dispose();
+  for (final pause in [Duration.zero, const Duration(seconds: 1)]) {
+    test('the newest cached copy wins after $pause', () {
+      fakeAsync((async) {
+        final storage = MemoryStorage();
+        Query<String, String> open(Notes store) => store.notes.one(
+          () => '1',
+          (_) async => note('1', 'B'),
+          freshFor: const Duration(days: 1),
+          name: 'open',
+        );
+        final first = Notes(storage)..list;
+        first.reads.succeed(0, (items: [note('1', 'A')], next: null));
+        async.elapse(pause);
+        final oldList = storage.values['notes/list'];
+        open(first);
+        async.elapse(pause);
+        first.dispose();
+        storage.values['notes/list'] = oldList!;
 
-      for (final listFirst in [true, false]) {
-        final third = Notes(MemoryStorage(storage.values));
-        if (listFirst) third.list;
-        open(third);
-        expect(third.shown, [note('1', 'B')]);
-        third.dispose();
-      }
+        for (final listFirst in [true, false]) {
+          final third = Notes(MemoryStorage(storage.values));
+          if (listFirst) third.list;
+          open(third);
+          expect(third.shown, [note('1', 'B')]);
+          third.dispose();
+        }
+      });
     });
-  });
+  }
 
   test('writes accepted before a cache loads apply to it', () async {
     final storage = MemoryStorage();
@@ -559,6 +645,9 @@ void main() {
       store.pins.fail(0, TimeoutException('offline'));
       async.flushMicrotasks();
       expect((store.writes.pending, store.pins.received.length), (1, 1));
+      store.pin('2')(true);
+      async.flushMicrotasks();
+      expect(store.pins.received.length, 1);
       async.elapse(const Duration(seconds: 1));
       expect(store.pins.received.length, 2);
       store.pins.fail(1, TimeoutException('offline'));
