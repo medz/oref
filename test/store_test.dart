@@ -134,6 +134,17 @@ void main() {
     expect(store.reads.received.length, 3);
   });
 
+  test('a write that finishes after dispose starts no reads', () async {
+    await answer(0, [note('1', 'A')], next: 1);
+    final created = store.create('B');
+    store.dispose();
+    store.creates.succeed(0, note('2', 'B'));
+    expect(await created, isA<Committed<Note>>());
+    store.list.loadMore();
+    store.list.refresh();
+    expect(store.reads.received.length, 1);
+  });
+
   test('earlier data shows while it reloads, then expires', () {
     fakeAsync((async) {
       final store = NoteStore(freshFor: const Duration(minutes: 1))..list;

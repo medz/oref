@@ -23,6 +23,7 @@ abstract class Store() {
   // A store created or first read during a build must outlive that build.
   final _scope = untracked(ReactiveScope.new);
   final _queries = <Query<Object, Object?>>[];
+  bool _disposed = false;
 
   /// Loads one value whenever [key] changes.
   Query<K, R> query<K extends Object, R>(
@@ -73,5 +74,9 @@ abstract class Store() {
     }
   }
 
-  void dispose() => _scope.dispose();
+  /// Stops every query and effect. Writes already sent still finish.
+  void dispose() {
+    _disposed = true;
+    _scope.dispose();
+  }
 }

@@ -85,7 +85,7 @@ class Query<K extends Object, R>._(
 
   /// Repeats the request that produced [error].
   Future<void> retry() async {
-    if (error != null) await _load(_request);
+    if (error != null) await _send(_request);
   }
 
   /// Drops data kept for other keys and reloads what is shown.
@@ -94,11 +94,16 @@ class Query<K extends Object, R>._(
     if (_current.value case final key?) await _start(key, _shown(key)?.data);
   }
 
-  Future<void> _start(K key, [R? previous]) => _load((
+  Future<void> _start(K key, [R? previous]) => _send((
     key: key,
     at: null,
     fetch: (obsolete) => _fetch(key, previous, obsolete),
   ));
+
+  // A write that outlives its store can still ask for a reload.
+  Future<void> _send(_Request<K, R> request) async {
+    if (!_store._disposed) await _load(request);
+  }
 
   Future<R> _withRetries(_Request<K, R> request) async {
     final attempt = ++_attempt;
@@ -185,7 +190,7 @@ final class Pages<K extends Object, C extends Object, T>._(
   Future<void> loadMore() async {
     if (!hasMore || loading) return;
     final (:key, :data, :at) = _loaded.value!;
-    await _load((
+    await _send((
       key: key,
       at: at,
       fetch: (_) async => [...data, await _fetchPage(key, data.last.next)],
