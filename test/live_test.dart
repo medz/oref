@@ -124,6 +124,36 @@ void main() {
     expect(failures, [isStateError]);
   });
 
+  test('a return to an earlier key reloads what may have changed', () {
+    withRoom((async, room) {
+      room.folder.value = 'archive';
+      room.reads.succeed(1, (items: [], next: null));
+      async.flushMicrotasks();
+      room.folder.value = 'inbox';
+      async.flushMicrotasks();
+      expect(room.titles, ['A']);
+      expect(room.reads.received, ['inbox', 'archive', 'inbox']);
+    });
+  });
+
+  test('a failing observer of the error does not drop a change', () {
+    final failures = <Object>[];
+    runZonedGuarded(
+      () => withRoom((async, room) {
+        room.streams.single.addError('lost');
+        async.elapse(const Duration(seconds: 1));
+        Effect((_) {
+          if (room.live.error == null) throw StateError('view');
+        });
+        room.streams.last.add(const Removed('1'));
+        async.flushMicrotasks();
+        expect(room.titles, isEmpty);
+      }),
+      (error, _) => failures.add(error),
+    );
+    expect(failures, [isStateError]);
+  });
+
   test('a connect that throws is tried again', () {
     fakeAsync((async) {
       final room = Room();

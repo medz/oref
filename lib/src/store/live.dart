@@ -15,7 +15,8 @@ final class const Removed<K, V>(final K id) extends Change<K, V>;
 /// A subscription that follows a reactive key and reconnects after a break.
 ///
 /// A break is an error, a closed stream or [Store.online] turning false. The
-/// collection reloads after each one, because changes may have been missed.
+/// collection reloads after each one and on a return to an earlier key, because
+/// changes may have been missed.
 final class Live<Q extends Object, E>._(
   final Q? Function() _key,
   final Stream<E> Function(Q key) _connect,
@@ -35,15 +36,14 @@ final class Live<Q extends Object, E>._(
   final _error = Signal<Object?>(null);
   StreamSubscription<E>? _events;
   Timer? _retry;
-  Q? _lastKey;
+  final _opened = <Q>{};
   int _failures = 0;
 
   /// The reason for the current break, or null while changes can arrive.
   Object? get error => _error.value;
 
   void _open(Q key) {
-    final reconnected = key == _lastKey;
-    _lastKey = key;
+    final missedChanges = !_opened.add(key);
     final Stream<E> changes;
     try {
       changes = _connect(key);
@@ -53,14 +53,17 @@ final class Live<Q extends Object, E>._(
     _events = changes.listen(
       (change) {
         _failures = 0;
-        _error.value = null;
-        _onChange(change);
+        publish(() {
+          _error.value = null;
+          _onChange(change);
+        });
       },
       onError: (Object error) => _reopen(key, error),
       onDone: () => _reopen(key, StateError('The stream closed.')),
       cancelOnError: true,
     );
-    if (reconnected) _onReconnect();
+    // Queries follow the key first, so their kept data shows during the reload.
+    if (missedChanges) scheduleMicrotask(_onReconnect);
   }
 
   void _reopen(Q key, Object error) {
