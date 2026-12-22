@@ -91,7 +91,8 @@ final class Collection<K extends Object, V extends Object>._(
   ///
   /// The edit shows at once unless [optimistic] is false. Set [reload] when it
   /// can change which objects a list contains or their order. If [send] returns
-  /// the updated object, that becomes the server's copy.
+  /// the updated object, that becomes the server's copy. Other edits that the
+  /// server accepted while that answer was on its way stay on top of it.
   Mutation<A, void> Function(K id) update<A>(
     Future<void> Function(K id, A arg) send,
     V Function(V entity, A arg) apply, {
@@ -156,8 +157,7 @@ final class Collection<K extends Object, V extends Object>._(
     _requests.add(started);
     _edits.add(edit);
     try {
-      _show(edit.id);
-      final result = await (send() as Future<Object?>);
+      final result = await _send(edit, send);
       final entity = result is V
           ? _replay(edit.id, result, started)
           : edit.apply(_server[edit.id]);
@@ -169,13 +169,21 @@ final class Collection<K extends Object, V extends Object>._(
       // The answer to a write is newer than any read that is still running.
       if (result is V) _readAt[edit.id] = ++_clock;
       _setServer(edit.id, entity);
+    } finally {
+      _requests.remove(started);
+      _forgetEdits();
+    }
+  }
+
+  // Only a failure up to the server's answer takes the edit back.
+  Future<Object?> _send(_Edit<K, V> edit, Future<void> Function() send) async {
+    try {
+      _show(edit.id);
+      return await (send() as Future<Object?>);
     } catch (_) {
       _edits.remove(edit);
       _show(edit.id);
       rethrow;
-    } finally {
-      _requests.remove(started);
-      _forgetEdits();
     }
   }
 

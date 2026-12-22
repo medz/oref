@@ -8,8 +8,9 @@ description: >-
 
 # Oref state management
 
-Use this guidance with Oref 4 and Dart 3.13 or later. Check the consuming
-project's resolved version first. Import `package:oref/flutter.dart` in Flutter
+Use this guidance with Oref 4, which needs Flutter 3.50 or later to install, even
+in a project without widgets. Stay on Oref 3 where only the Dart SDK is
+available. Check the consuming project's resolved version first. Import `package:oref/flutter.dart` in Flutter
 widgets and `package:oref/oref.dart` elsewhere.
 
 ## Start with one user action

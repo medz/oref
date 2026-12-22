@@ -1,10 +1,11 @@
 # DartNative
 
 Check the Dart version bundled with `dn` before investigating a widget.
-Oref 3 requires Dart 3.13 or later. DartNative 1.13.1 bundles Dart 3.12.2,
-so its standard `dn pub get` cannot resolve this combination. Use a
-compatible SDK for the app. Keep SDK-injected packages in the native
-project and the shared model in pure Dart.
+Oref 3 and 4 require Dart 3.13 or later. DartNative 1.13.1 bundles Dart 3.12.2,
+so its standard `dn pub get` cannot resolve either. Oref 4 also needs the Flutter
+SDK during dependency resolution. Without it, use Oref 3 and follow the guides
+shipped with that version. Keep SDK-injected packages in the native project and
+the shared model in pure Dart.
 
 ## Use the native watch lifecycle
 
