@@ -1,0 +1,80 @@
+part of '../store.dart';
+
+/// A change to an object that the server announced.
+sealed class const Change<K, V>();
+
+/// A new object. The lists of its collection reload to place it.
+final class const Added<K, V>(final V entity) extends Change<K, V>;
+
+/// The current copy of an object. Pending edits stay on top of it.
+final class const Changed<K, V>(final V entity) extends Change<K, V>;
+
+final class const Removed<K, V>(final K id) extends Change<K, V>;
+
+/// A subscription that follows a reactive key and reconnects after a break.
+///
+/// A break is an error, a closed stream or [Store.online] turning false. The
+/// collection reloads after each one, because changes may have been missed.
+final class Live<Q extends Object, E>._(
+  final Q? Function() _key,
+  final Stream<E> Function(Q key) _connect,
+  final void Function(E change) _onChange,
+  final void Function() _onReconnect,
+) {
+  this {
+    Effect((onCleanup) {
+      final key = _current.value;
+      if (key == null || !Store.online.value) return;
+      untracked(() => _open(key));
+      onCleanup(_close);
+    });
+  }
+
+  late final _current = _distinct(_key);
+  final _error = Signal<Object?>(null);
+  StreamSubscription<E>? _events;
+  Timer? _retry;
+  Q? _lastKey;
+  int _failures = 0;
+
+  /// The reason for the current break, or null while changes can arrive.
+  Object? get error => _error.value;
+
+  void _open(Q key) {
+    final reconnected = key == _lastKey;
+    _lastKey = key;
+    _events = _connect(key).listen(
+      (change) {
+        _failures = 0;
+        _error.value = null;
+        _onChange(change);
+      },
+      onError: (Object error) => _reopen(key, error),
+      onDone: () => _reopen(key, StateError('The stream closed.')),
+      cancelOnError: true,
+    );
+    if (reconnected) _onReconnect();
+  }
+
+  void _reopen(Q key, Object error) {
+    _error.value = error;
+    _retry = Timer(_backoff(_failures++), () => _open(key));
+  }
+
+  void _close() {
+    _retry?.cancel();
+    _events?.cancel();
+    _failures = 0;
+    _error.value = null;
+  }
+}
+
+// Equal keys share one identity, so only a real change starts again.
+Computed<K?> _distinct<K>(K? Function() key) => .withPrevious((previous) {
+  final next = key();
+  return next == previous ? previous : next;
+});
+
+/// Waits 1, 2, 4 and up to 32 seconds.
+Duration _backoff(int failures) =>
+    Duration(seconds: 1 << (failures < 5 ? failures : 5));

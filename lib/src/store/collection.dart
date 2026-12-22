@@ -77,15 +77,8 @@ final class Collection<K extends Object, V extends Object>._(
 
   /// Creates objects. The lists of this collection reload after a success,
   /// because only the server knows where the new object belongs.
-  Mutation<D, V> insert<D>(Future<V> Function(D draft) send) => .exclusive(
-    send,
-    commit: (_, entity) {
-      final id = _id(entity);
-      _readAt[id] = ++_clock;
-      _setServer(id, entity);
-      invalidate();
-    },
-  );
+  Mutation<D, V> insert<D>(Future<V> Function(D draft) send) =>
+      .exclusive(send, commit: (_, entity) => _receive(Added(entity)));
 
   /// Edits objects, with one exclusive mutation per id.
   ///
@@ -115,6 +108,12 @@ final class Collection<K extends Object, V extends Object>._(
   /// Deletes objects. They disappear at once and return if the request fails.
   Mutation<K, void> delete(Future<void> Function(K id) send) =>
       .parallel((id) => _edit(_Edit(id, (_) => null, true), () => send(id)));
+
+  /// Applies the changes that the server sends while [key] is not null.
+  Live<Q, Change<K, V>> live<Q extends Object>(
+    Q? Function() key,
+    Stream<Change<K, V>> Function(Q key) connect,
+  ) => _store.run(() => ._(key, connect, _receive, invalidate));
 
   /// Reloads what the queries of this collection show.
   void invalidate() {
@@ -177,6 +176,17 @@ final class Collection<K extends Object, V extends Object>._(
       _requests.remove(started);
       _forgetEdits();
     }
+  }
+
+  // An announced object is newer than any read that is still running.
+  void _receive(Change<K, V> change) {
+    final (id, entity) = switch (change) {
+      Added(:final entity) || Changed(:final entity) => (_id(entity), entity),
+      Removed(:final id) => (id, null),
+    };
+    _readAt[id] = ++_clock;
+    _setServer(id, entity);
+    if (change is Added) invalidate();
   }
 
   void _setServer(K id, V? entity) {

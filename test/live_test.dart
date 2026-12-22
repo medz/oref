@@ -1,0 +1,118 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:oref/oref.dart';
+import 'package:oref/testing.dart';
+import 'package:test/test.dart';
+
+typedef Note = ({String id, String title, bool pinned});
+
+Note note(String id, String title, {bool pinned = false}) =>
+    (id: id, title: title, pinned: pinned);
+
+final class Room() extends Store {
+  final folder = Signal<String?>('inbox');
+  final reads = FakeRequests<String, Paged<int, Note>>();
+  final pins = FakeRequests<bool, void>();
+  final streams = <StreamController<Change<String, Note>>>[];
+
+  late final notes = collection((Note note) => note.id);
+  late final list = notes.pages(
+    () => folder.value,
+    (folder, int? _) => reads(folder),
+    freshFor: const Duration(minutes: 1),
+  );
+  late final pin = notes.update(
+    (_, bool on) => pins(on),
+    (note, bool on) => (id: note.id, title: note.title, pinned: on),
+  );
+  late final live = notes.live(() => folder.value, (_) {
+    streams.add(StreamController());
+    return streams.last.stream;
+  });
+
+  List<String> get titles => [for (final id in list.items) notes[id]!.title];
+}
+
+void main() {
+  tearDown(() => Store.online.value = true);
+
+  void withRoom(void Function(FakeAsync async, Room room) body) =>
+      fakeAsync((async) {
+        final room = Room()
+          ..list
+          ..live;
+        room.reads.succeed(0, (items: [note('1', 'A')], next: null));
+        async.flushMicrotasks();
+        body(async, room);
+        room.dispose();
+        async.flushMicrotasks();
+        expect(room.streams.last.hasListener, false);
+      });
+
+  test('announced changes keep pending edits and beat running reads', () {
+    withRoom((async, room) {
+      void announce(Change<String, Note> change) {
+        room.streams.single.add(change);
+        async.flushMicrotasks();
+      }
+
+      room.pin('1')(true);
+      room.list.refresh();
+      announce(Changed(note('1', 'B')));
+      expect(room.notes['1'], note('1', 'B', pinned: true));
+      room.reads.succeed(1, (items: [note('1', 'A')], next: null));
+      async.flushMicrotasks();
+      expect(room.titles, ['B']);
+      room.pins.fail(0, 'offline');
+      async.flushMicrotasks();
+      expect(room.notes['1'], note('1', 'B'));
+
+      announce(Added(note('2', 'C')));
+      expect(room.reads.received.length, 3);
+      announce(const Removed('1'));
+      expect(room.titles, isEmpty);
+    });
+  });
+
+  test('a break reconnects with a delay and reloads', () {
+    withRoom((async, room) {
+      room.streams[0].addError('closed');
+      async.flushMicrotasks();
+      expect((room.live.error, room.streams.length), ('closed', 1));
+      async.elapse(const Duration(seconds: 1));
+      expect((room.streams.length, room.reads.received.length), (2, 2));
+      room.streams[1].close();
+      async.elapse(const Duration(seconds: 1));
+      expect(room.streams.length, 2);
+      async.elapse(const Duration(seconds: 1));
+      expect(room.streams.length, 3);
+      room.streams[2].add(Changed(note('1', 'B')));
+      async.flushMicrotasks();
+      expect(room.live.error, null);
+    });
+  });
+
+  test('a new key subscribes once and does not reload the new list twice', () {
+    withRoom((async, room) {
+      room.folder.value = 'archive';
+      async.flushMicrotasks();
+      expect(room.streams[0].hasListener, false);
+      expect((room.streams.length, room.reads.received.length), (2, 2));
+    });
+  });
+
+  test('a network return reconnects and reloads', () {
+    withRoom((async, room) {
+      Store.online.value = false;
+      async.elapse(const Duration(hours: 1));
+      expect(room.streams.single.hasListener, false);
+      expect(room.reads.received.length, 1);
+      Store.online.value = true;
+      async.flushMicrotasks();
+      expect(room.streams.length, 2);
+      expect(room.titles, ['A']);
+      expect(room.list.loading, true);
+    });
+  });
+}

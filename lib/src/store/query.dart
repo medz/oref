@@ -52,11 +52,7 @@ class Query<K extends Object, R>._(
     });
   }
 
-  // Equal keys share one identity, so only a real change loads again.
-  late final _current = Computed<K?>.withPrevious((previous) {
-    final key = _key();
-    return key == previous ? previous : key;
-  });
+  late final _current = _distinct(_key);
   final _loaded = Signal<_Loaded<K, R>?>(null);
   final _cache = <K, _Loaded<K, R>>{};
   late _Request<K, R> _request;
@@ -113,7 +109,7 @@ class Query<K extends Object, R>._(
         return await request.fetch(obsolete);
       } catch (_) {
         if (retry == _options.retries) rethrow;
-        await Future<void>.delayed(Duration(seconds: 1 << retry));
+        await Future<void>.delayed(_backoff(retry));
         if (obsolete()) rethrow;
       }
     }

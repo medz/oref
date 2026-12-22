@@ -8,6 +8,7 @@ import 'mutation.dart';
 import 'values.dart';
 
 part 'store/collection.dart';
+part 'store/live.dart';
 part 'store/query.dart';
 
 /// Owns the queries, collections and effects of one session, page or feature.
@@ -20,6 +21,21 @@ part 'store/query.dart';
 ///   that is no longer fresh is shown while it reloads.
 /// - `retries` repeats a failed request after 1, 2, 4 and more seconds.
 abstract class Store() {
+  this {
+    var wasOnline = true;
+    run(
+      () => Effect((_) {
+        final isOnline = online.value;
+        if (isOnline && !wasOnline) untracked(refreshStale);
+        wasOnline = isOnline;
+      }),
+    );
+  }
+
+  /// Whether the device has a network. Set it from the connectivity API of the
+  /// app. Stale data reloads and live changes reconnect when it turns true.
+  static final online = Signal(true);
+
   // A store created or first read during a build must outlive that build.
   final _scope = untracked(ReactiveScope.new);
   final _queries = <Query<Object, Object?>>[];
