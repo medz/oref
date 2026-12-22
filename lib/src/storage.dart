@@ -33,11 +33,12 @@ final class Saved(
           final read = untracked(() => _storage.read(key));
           // Waits only if it must, so the first frame can show the saved copy.
           final text = read is Future<String?> ? await read : read;
-          if (text != null && !_changed) _restore(text);
+          if (text != null && !_changed && !_stopped) _restore(text);
         }).whenComplete(() {
           _loaded = true;
-          if (_changed) _text.write(_seen);
+          if (_changed && !_stopped) _text.write(_seen);
         });
+    Effect((onCleanup) => onCleanup(() => _stopped = true));
     Effect((_) {
       final text = _encode();
       if (text == _seen) return;
@@ -50,6 +51,7 @@ final class Saved(
   late String _seen = untracked(_encode);
   bool _changed = false;
   bool _loaded = false;
+  bool _stopped = false;
   late final _text = SavedText(_storage, key);
 
   /// Completes when the saved copy was applied or there was none.

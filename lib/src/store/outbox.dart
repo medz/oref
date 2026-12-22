@@ -9,6 +9,9 @@ typedef _Send = Future<Object?> Function(Object? id, Object? arg);
 /// [Store.online] turns true, or after a growing delay. Any other failure drops
 /// the write, which reveals the server's copy.
 ///
+/// Create one per key, in a store that lives as long as the app. Two at once
+/// overwrite each other's saved writes.
+///
 /// The server can receive a write twice when its answer is lost, so give new
 /// objects their id in the app and make writes set values.
 final class Outbox._(

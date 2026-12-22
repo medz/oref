@@ -195,6 +195,23 @@ void main() {
     expect(count.value, 0);
   });
 
+  test('a load that ends after its owner changes nothing', () async {
+    final text = Completer<String?>();
+    final storage = SlowStorage(text.future);
+    final (kept, changed) = (Signal(0), Signal(0));
+    final scope = ReactiveScope();
+    final ready = scope.run(
+      () => [save(storage, kept).ready, save(storage, changed).ready],
+    );
+    changed.value = 1;
+    scope.dispose();
+    text.complete('3');
+    await ready.wait;
+    await settle();
+    expect(kept.value, 0);
+    expect(storage.written, isEmpty);
+  });
+
   test('a cached query keeps data that is encoded as null', () async {
     final storage = MemoryStorage();
     Query<String, bool> flag(Store store) => store.query(

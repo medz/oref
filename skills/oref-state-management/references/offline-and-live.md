@@ -120,6 +120,8 @@ connectivity.onConnectivityChanged.listen(
 
 - Writes run one at a time in the order they were made. `writes.pending` counts
   them.
+- Keep the outbox in a store that lives as long as the app, not in one that a page
+  creates and disposes. Two outboxes with one key overwrite each other.
 - `isOffline` must recognize the errors of the HTTP client for a missing network
   and nothing else. A refusal by the server drops the write and reverts the edit.
 - The server can receive a write twice. Create the id of a new object in the app
