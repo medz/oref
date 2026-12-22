@@ -165,6 +165,21 @@ void main() {
     },
   );
 
+  test('activity reports the start and the end of a call', () async {
+    final activities = <Activity>[];
+    Mutation.onActivity = activities.add;
+    addTearDown(() => Mutation.onActivity = null);
+    final save = Mutation.exclusive(
+      (String text) async => throw StateError(text),
+      name: 'save',
+    );
+    await save('a');
+    final [start, end] = activities;
+    expect((start.name, start.arg, start.result), ('save', 'a', null));
+    expect(end.result, isA<Failed>());
+    logActivity(end);
+  });
+
   test('a mutation without an argument returns its value', () async {
     final load = Mutation.parallel((void _) async => 7);
     final result = await load();

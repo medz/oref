@@ -1,0 +1,230 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:oref/oref.dart';
+import 'package:oref/testing.dart';
+import 'package:test/test.dart';
+
+typedef Note = ({String id, String title, bool pinned});
+
+Note note(String id, String title, {bool pinned = false}) =>
+    (id: id, title: title, pinned: pinned);
+
+final class SlowStorage(final Future<String?> text) implements Storage {
+  final written = <String>[];
+  @override
+  Future<String?> read(String key) => text;
+  @override
+  Future<void> write(String key, String value) async => written.add(value);
+}
+
+final class Notes(final Storage storage) extends Store {
+  final folder = Signal<String?>('inbox');
+  final reads = FakeRequests<String, Paged<int, Note>>();
+  final pins = FakeRequests<(String, bool), void>();
+  final deletes = FakeRequests<String, void>();
+  final creates = FakeRequests<Map<String, Object?>, Note>();
+
+  late final writes = outbox(
+    storage,
+    'writes',
+    isOffline: (error) => error is TimeoutException,
+  );
+  late final notes = collection(
+    (Note note) => note.id,
+    cache: Cache(
+      storage,
+      'notes',
+      toJson: (note) => [note.id, note.title, note.pinned],
+      fromJson: (json) {
+        final [id as String, title as String, pinned as bool] = json! as List;
+        return note(id, title, pinned: pinned);
+      },
+    ),
+  );
+  late final list = notes.pages(
+    () => folder.value,
+    (folder, int? _) => reads(folder),
+    keepFor: const Duration(days: 7),
+    name: 'list',
+  );
+  late final pin = notes.update(
+    (id, bool on) => pins((id, on)),
+    (note, bool on) => (id: note.id, title: note.title, pinned: on),
+    name: 'pin',
+    outbox: writes,
+  );
+  late final delete = notes.delete(
+    deletes.call,
+    name: 'delete',
+    outbox: writes,
+  );
+  late final create = notes.insert(
+    creates.call,
+    name: 'create',
+    outbox: writes,
+  );
+
+  List<Note> get shown => [for (final id in list.items) notes[id]!];
+}
+
+Future<void> settle() => Future<void>.delayed(.zero);
+
+void main() {
+  tearDown(() {
+    Store.online.value = true;
+    Mutation.onError = null;
+  });
+
+  Saved save(Storage storage, Signal<int> count) => Saved(
+    storage,
+    'count',
+    save: () => count.value,
+    load: (json) => count.value = json! as int,
+  );
+
+  test('state loads at once and saves only changes', () async {
+    final storage = MemoryStorage({'count': '3'});
+    final count = Signal(0);
+    save(storage, count);
+    expect(count.value, 3);
+    count.value = 4;
+    count.value = 5;
+    await settle();
+    expect(storage.values, {'count': '5'});
+  });
+
+  test('a change made while loading wins over the saved copy', () async {
+    final text = Completer<String?>();
+    final storage = SlowStorage(text.future);
+    final (kept, changed) = (Signal(0), Signal(0));
+    final ready = [save(storage, kept).ready, save(storage, changed).ready];
+    changed.value = 1;
+    text.complete('3');
+    await ready.wait;
+    await settle();
+    expect((kept.value, changed.value), (3, 1));
+    expect(storage.written, ['1']);
+  });
+
+  test('text that does not fit is reported and replaced later', () async {
+    final errors = <Object>[];
+    Mutation.onError = (error, _) => errors.add(error);
+    final storage = MemoryStorage({'count': '"three"'});
+    final count = Signal(0);
+    save(storage, count);
+    expect(count.value, 0);
+    count.value = 1;
+    await settle();
+    expect(errors, hasLength(1));
+    expect(storage.values, {'count': '1'});
+  });
+
+  test(
+    'a list shows its saved objects after a restart, then reloads',
+    () async {
+      final storage = MemoryStorage();
+      final first = Notes(storage)..list;
+      first.reads.succeed(0, (
+        items: [note('1', 'A'), note('2', 'B')],
+        next: 2,
+      ));
+      await settle();
+      Store.online.value = false;
+      first.pin('1')(true);
+      await settle();
+      first.dispose();
+      storage.values.remove('writes');
+
+      final second = Notes(storage);
+      expect(second.shown, [note('1', 'A'), note('2', 'B')]);
+      expect((second.list.loading, second.list.hasMore), (true, true));
+      second.dispose();
+
+      final other = Notes(storage)
+        ..folder.value = 'archive'
+        ..list;
+      expect(other.shown, isEmpty);
+      other.dispose();
+    },
+  );
+
+  test('saved data expires', () {
+    fakeAsync((async) {
+      final storage = MemoryStorage();
+      final first = Notes(storage)..list;
+      first.reads.succeed(0, (items: [note('1', 'A')], next: null));
+      async.elapse(const Duration(seconds: 1));
+      first.dispose();
+      async.elapse(const Duration(days: 8));
+      final second = Notes(storage)..list;
+      expect(second.shown, isEmpty);
+      second.dispose();
+    });
+  });
+
+  test('writes made offline survive a restart and run in order', () async {
+    final storage = MemoryStorage();
+    final first = Notes(storage)..list;
+    first.reads.succeed(0, (
+      items: [note('1', 'A'), note('2', 'B')],
+      next: null,
+    ));
+    await settle();
+    Store.online.value = false;
+    first.create({'id': '3'});
+    first.pin('1')(true);
+    first.pin('1')(false);
+    first.pin('1')(true);
+    first.delete('2');
+    await settle();
+    expect(first.writes.pending, 5);
+    expect(first.shown, [note('1', 'A', pinned: true)]);
+    expect(first.pins.received, isEmpty);
+    first.dispose();
+    await settle();
+
+    final second = Notes(storage)
+      ..pin
+      ..delete;
+    await settle();
+    expect(second.shown, [note('1', 'A', pinned: true)]);
+    Store.online.value = true;
+    await settle();
+    expect(second.pins.received, isEmpty, reason: 'create is not declared yet');
+    second.create;
+    second.creates.succeed(0, note('3', 'C'));
+    await settle();
+    second.pins.succeed(0, null);
+    await settle();
+    second.pins.succeed(1, null);
+    await settle();
+    second.pins.fail(2, 'refused');
+    await settle();
+    expect(second.shown.single.pinned, false);
+    second.deletes.succeed(0, null);
+    await settle();
+    expect((second.writes.pending, storage.values['writes']), (0, '[]'));
+    expect(second.pins.received, [('1', true), ('1', false), ('1', true)]);
+    second.dispose();
+  });
+
+  test('a write that cannot reach the server is sent again', () {
+    fakeAsync((async) {
+      final store = Notes(MemoryStorage())..list;
+      async.flushMicrotasks();
+      store.pin('1')(true);
+      async.flushMicrotasks();
+      store.pins.fail(0, TimeoutException('offline'));
+      async.flushMicrotasks();
+      expect((store.writes.pending, store.pins.received.length), (1, 1));
+      async.elapse(const Duration(seconds: 1));
+      expect(store.pins.received.length, 2);
+      store.pins.fail(1, TimeoutException('offline'));
+      async.flushMicrotasks();
+      store.dispose();
+      async.elapse(const Duration(minutes: 1));
+      expect(store.pins.received.length, 2);
+    });
+  });
+}

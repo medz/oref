@@ -3,6 +3,8 @@ library;
 
 import 'dart:async';
 
+import 'src/storage.dart';
+
 /// A request function whose calls finish only when a test says so.
 ///
 /// Pass it where the app expects its API, for example
@@ -23,4 +25,17 @@ final class FakeRequests<A, R>() {
   void succeed(int index, R value) => _calls[index].$2.complete(value);
 
   void fail(int index, Object error) => _calls[index].$2.completeError(error);
+}
+
+/// A [Storage] that lives in memory. Pass the same one to a second store to
+/// test a restart of the app.
+final class MemoryStorage([Map<String, String> values = const {}])
+    implements Storage {
+  final values = {...values};
+
+  @override
+  String? read(String key) => values[key];
+
+  @override
+  void write(String key, String value) => values[key] = value;
 }

@@ -10,6 +10,7 @@ part of '../store.dart';
 final class Collection<K extends Object, V extends Object>._(
   final Store _store,
   final K Function(V entity) _id,
+  final Cache<V>? _cache,
 ) {
   final _server = <K, V>{};
   final _visible = ReactiveMap<K, V>({});
@@ -32,14 +33,20 @@ final class Collection<K extends Object, V extends Object>._(
     Duration freshFor = .zero,
     Duration keepFor = _keepFor,
     int retries = 0,
+    String? name,
   }) => _own(
-    _store.query(
+    () => Query._(
+      _store,
       id,
-      (id) => _read(() => fetch(id), (entity) => [entity]).then(_id),
-      debounce: debounce,
-      freshFor: freshFor,
-      keepFor: keepFor,
-      retries: retries,
+      (id, _, _) => _read(() => fetch(id), (entity) => [entity]).then(_id),
+      (
+        debounce: debounce,
+        freshFor: freshFor,
+        keepFor: keepFor,
+        retries: retries,
+        name: name,
+      ),
+      _codec(name, _encode, _decode),
     ),
   );
 
@@ -51,63 +58,130 @@ final class Collection<K extends Object, V extends Object>._(
     Duration freshFor = .zero,
     Duration keepFor = _keepFor,
     int retries = 0,
+    String? name,
   }) => _own(
-    _store.run(
-      () => Pages._(
-        _store,
-        key,
-        (key, cursor) async {
-          final (:items, :next) = await _read(
-            () => fetch(key, cursor),
-            (page) => page.items,
-          );
-          return (items: items.map(_id).toList(), next: next);
-        },
-        // Pages can repeat an id when the server's list moves between requests.
-        (ids) => ids.toSet().where(_visible.containsKey).toList(),
-        (
-          debounce: debounce,
-          freshFor: freshFor,
-          keepFor: keepFor,
-          retries: retries,
-        ),
+    () => Pages._(
+      _store,
+      key,
+      (key, cursor) async {
+        final (:items, :next) = await _read(
+          () => fetch(key, cursor),
+          (page) => page.items,
+        );
+        return (items: items.map(_id).toList(), next: next);
+      },
+      // Pages can repeat an id when the server's list moves between requests.
+      (ids) => ids.toSet().where(_visible.containsKey).toList(),
+      (
+        debounce: debounce,
+        freshFor: freshFor,
+        keepFor: keepFor,
+        retries: retries,
+        name: name,
       ),
+      _codec(name, _encodePages(_encode), _decodePages(_decode)),
     ),
   );
 
   /// Creates objects. The lists of this collection reload after a success,
   /// because only the server knows where the new object belongs.
-  Mutation<D, V> insert<D>(Future<V> Function(D draft) send) =>
-      .exclusive(send, commit: (_, entity) => _receive(Added(entity)));
+  ///
+  /// With an [outbox], [name] is required and the draft must be a JSON value.
+  Mutation<D, V> insert<D>(
+    Future<V> Function(D draft) send, {
+    String? name,
+    Outbox? outbox,
+  }) {
+    void commit(Object? _, V entity) => _receive(Added(entity));
+    if (outbox == null) return .exclusive(send, commit: commit, name: name);
+    final resumed = Mutation<_Waiting, V>.parallel(
+      (entry) async => await entry.answer.future as V,
+      commit: commit,
+      name: name,
+    );
+    final queue = outbox._action(
+      name!,
+      (_, draft) => send(draft as D),
+      resumed.run,
+    );
+    return .parallel(
+      (draft) async => await queue(null, draft) as V,
+      commit: commit,
+      name: name,
+    );
+  }
 
   /// Edits objects, with one exclusive mutation per id.
   ///
   /// The edit shows at once unless [optimistic] is false. Set [reload] when it
   /// can change which objects a list contains or their order. If [send] returns
   /// the updated object, that becomes the server's copy.
+  ///
+  /// With an [outbox], every call is queued instead of dropped while another
+  /// one runs. Then [name] is required, and the id and the argument must be JSON
+  /// values.
   Mutation<A, void> Function(K id) update<A>(
     Future<void> Function(K id, A arg) send,
     V Function(V entity, A arg) apply, {
     bool optimistic = true,
     bool reload = false,
+    String? name,
+    Outbox? outbox,
   }) {
-    final mutations = <K, Mutation<A, void>>{};
-    return (id) => mutations[id] ??= .exclusive((arg) async {
+    Future<void> edit(K id, A arg, Future<void> Function() send) async {
       await _edit(
         _Edit(
           id,
           (entity) => entity == null ? null : apply(entity, arg),
           optimistic,
         ),
-        () => send(id, arg),
+        send,
       );
       if (reload) invalidate();
-    });
+    }
+
+    final queue = _queue(name, outbox, send, edit);
+    final mutations = <K, Mutation<A, void>>{};
+    return (id) => mutations[id] ??= queue == null
+        ? .exclusive((arg) => edit(id, arg, () => send(id, arg)), name: name)
+        : .parallel((arg) => edit(id, arg, () => queue(id, arg)), name: name);
   }
 
   /// Deletes objects. They disappear at once and return if the request fails.
-  Mutation<K, void> delete(Future<void> Function(K id) send) =>
-      .parallel((id) => _edit(_Edit(id, (_) => null, true), () => send(id)));
+  ///
+  /// With an [outbox], [name] is required and the id must be a JSON value.
+  Mutation<K, void> delete(
+    Future<void> Function(K id) send, {
+    String? name,
+    Outbox? outbox,
+  }) {
+    Future<void> edit(K id, Object? _, Future<void> Function() send) =>
+        _edit(_Edit(id, (_) => null, true), send);
+    final queue = _queue(name, outbox, (id, Object? _) => send(id), edit);
+    return .parallel(
+      (id) => edit(id, null, () => queue?.call(id, null) ?? send(id)),
+      name: name,
+    );
+  }
+
+  /// Queues edits, and shows those that an earlier run of the app left behind.
+  Future<Object?> Function(K id, A arg)? _queue<A>(
+    String? name,
+    Outbox? outbox,
+    Future<void> Function(K id, A arg) send,
+    Future<void> Function(K id, A arg, Future<void> Function() send) edit,
+  ) {
+    if (outbox == null) return null;
+    final resumed = Mutation<_Waiting, void>.parallel(
+      (entry) => edit(entry.id as K, entry.arg as A, () => entry.answer.future),
+      name: name,
+    );
+    return outbox._action(
+      name!,
+      (id, arg) => send(id as K, arg as A) as Future<Object?>,
+      resumed.run,
+    );
+  }
 
   /// Applies the changes that the server sends while [key] is not null.
   Live<Q, Change<K, V>> live<Q extends Object>(
@@ -122,9 +196,39 @@ final class Collection<K extends Object, V extends Object>._(
     }
   }
 
-  Q _own<Q extends Query<Object, Object?>>(Q query) {
+  Q _own<Q extends Query<Object, Object?>>(Q Function() create) {
+    final query = _store.run(create);
     _queries.add(query);
     return query;
+  }
+
+  _Codec<R>? _codec<R>(
+    String? name,
+    Object? Function(R data) encode,
+    R Function(Object? json) decode,
+  ) => switch (_cache) {
+    Cache(:final storage, :final key) when name != null => (
+      storage: storage,
+      key: '$key/$name',
+      encode: encode,
+      decode: decode,
+    ),
+    _ => null,
+  };
+
+  // The visible object is read only to save again after every change. Pending
+  // edits are not saved with it, because the server can still refuse them.
+  Object? _encode(K id) {
+    _visible[id];
+    final entity = _server[id];
+    return entity == null ? null : _cache!.toJson(entity);
+  }
+
+  K _decode(Object? json) {
+    final entity = _cache!.fromJson(json);
+    final id = _id(entity);
+    if (!_server.containsKey(id)) _setServer(id, entity);
+    return id;
   }
 
   Future<R> _read<R>(
