@@ -17,14 +17,13 @@ Future<void> main() async {
 
     server.revise('Dart at the edge, revised');
     final publish = store.publish('123');
-    if (await publish((channel: 'tech', notify: true)) case Failed(
-      error: RevisionConflict(),
-    )) {
+    var result = await publish((channel: 'tech', notify: true));
+    if (result case Failed(error: RevisionConflict())) {
       print('Publish rejected (HTTP 412). Reloading before retry.');
       await store.article.refresh();
-      final retry = await publish((channel: 'tech', notify: false));
-      if (retry case Failed(:final error)) print('Still not published: $error');
+      result = await publish((channel: 'tech', notify: false));
     }
+    if (result case Failed(:final error)) print('Not published: $error');
     print('Notifications queued: ${server.notifications.length}');
   } finally {
     store.dispose();

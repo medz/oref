@@ -159,29 +159,33 @@ void main() {
     expect(store.notes['1'], note('1', 'B'));
   });
 
-  test('an edit that cannot be applied ends with its request', () async {
-    await answer(0, [note('1', 'A')]);
-    final renames = FakeRequests<String, void>();
-    final rename = store.notes.update(
-      (_, String title) => renames(title),
-      (note, String title) => note.pinned
-          ? throw StateError('pinned')
-          : (id: note.id, title: title, pinned: false),
-    );
-    final failures = <Object>[];
-    await runZonedGuarded(() async {
-      final result = rename('1')('B');
+  test(
+    'an accepted edit that cannot be applied shows the server copy',
+    () async {
+      await answer(0, [note('1', 'A')]);
+      final renames = FakeRequests<String, void>();
+      final rename = store.notes.update(
+        (_, String title) => renames(title),
+        (note, String title) => note.pinned
+            ? throw StateError('pinned')
+            : (id: note.id, title: title, pinned: false),
+      );
+      final failures = <Object>[];
+      await runZonedGuarded(() async {
+        final result = rename('1')('B');
+        store.list.refresh();
+        await answer(1, [note('1', 'A', pinned: true), note('2', 'D')]);
+        expect(store.notes['2'], note('2', 'D'));
+        renames.succeed(0, null);
+        expect(await result, isA<Committed<void>>());
+      }, (error, _) => failures.add(error));
+      expect(failures, [isStateError, isStateError]);
+      expect(store.notes['1'], note('1', 'A', pinned: true));
       store.list.refresh();
-      await answer(1, [note('1', 'A', pinned: true), note('2', 'D')]);
-      expect(store.notes['2'], note('2', 'D'));
-      renames.succeed(0, null);
-      expect(await result, isA<Failed>());
-    }, (error, _) => failures.add(error));
-    expect(failures, [isStateError]);
-    store.list.refresh();
-    await answer(2, [note('1', 'C')]);
-    expect(store.notes['1'], note('1', 'C'));
-  });
+      await answer(2, [note('1', 'C')]);
+      expect(store.notes['1'], note('1', 'C'));
+    },
+  );
 
   test('a failing observer does not fail a read', () async {
     final failures = <Object>[];
