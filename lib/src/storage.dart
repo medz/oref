@@ -106,7 +106,8 @@ Future<void> guardSaved(Future<void> Function() restore) async {
 /// Keeps loaded data in a [Storage], so it shows at once on the next start.
 ///
 /// Set `keepFor` of the query to how long saved data may still be shown. The
-/// key of the query and the cursors of its pages must be JSON values.
+/// key of the query must be a JSON value. The cursors of its pages must be
+/// strings, numbers or booleans, so encode a compound cursor as a string.
 final class Cache<T>(
   final Storage storage,
   final String key, {

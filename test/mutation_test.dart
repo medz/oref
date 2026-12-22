@@ -182,6 +182,21 @@ void main() {
     logActivity(end);
   });
 
+  test('an activity callback adds no dependency to its caller', () {
+    final verbose = Signal(false);
+    Mutation.onActivity = (_) => verbose.value;
+    addTearDown(() => Mutation.onActivity = null);
+    final load = Mutation.parallel((int _) async {});
+    var runs = 0;
+    final effect = Effect((_) {
+      runs++;
+      load(0);
+    });
+    verbose.value = true;
+    expect(runs, 1);
+    effect.dispose();
+  });
+
   test('a failing activity callback does not change the outcome', () async {
     final failures = <Object>[];
     Mutation.onActivity = (_) => throw StateError('log');

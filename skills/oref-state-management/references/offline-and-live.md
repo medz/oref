@@ -114,7 +114,8 @@ connectivity.onConnectivityChanged.listen(
   `cache`.
 - Set `keepFor` to how long old data may be shown. Data that is not fresh still
   reloads.
-- Keys of queries and cursors must be JSON values.
+- Keys of queries must be JSON values. Cursors must be strings, numbers or booleans.
+  Encode a compound cursor as a string.
 
 ### Offline writes
 
