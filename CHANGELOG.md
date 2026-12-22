@@ -11,7 +11,13 @@ package.
   at once, revert on failure and combine with reads that overlap them.
 - Add `Mutation` with `exclusive`, `queued`, `autosave`, `latest` and `parallel`.
 - Add `Field` and `FormModel` for validation, server errors and unsaved edits.
-- Add `package:oref/testing.dart` with `FakeRequests`.
+- Add async checks with `check` and lists of rows with `FieldList`.
+- Add `live` to collections for changes that a server announces, and
+  `Store.online` to reload and reconnect when the network returns.
+- Add `Storage`, `Saved` and `Cache` to keep state and loaded data across restarts.
+- Add `Outbox` for edits, creates and deletes made offline.
+- Add `Mutation.onActivity` and `logActivity` to follow requests in DevTools.
+- Add `package:oref/testing.dart` with `FakeRequests` and `MemoryStorage`.
 
 ### Migrating from 3.x
 

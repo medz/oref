@@ -38,13 +38,14 @@ rollback, form and disposal code themselves.
 | Writes | Failure reporting | `Mutation.onError` | 4.0 |
 | Forms | Values, rules, server errors, reset | `Field`, `FormModel` | 4.0 |
 | Forms | Text input binding | `TextFieldBuilder` | 4.0 |
-| Tests | Requests that finish on demand | `FakeRequests` | 4.0 |
-| Reads | Live data written to a collection | To design | 4.1 |
-| Reads | Reload when the network returns | To design | 4.1 |
-| Forms | Async rules, lists of fields | To design | 4.1 |
-| Storage | Saved signals, drafts and collections | To design | 4.2 |
-| Storage | Writes made offline | To design | 4.3 |
-| Tools | A log of changes, then DevTools | To design | After adoption |
+| Forms | Async checks, lists of rows | `check`, `FieldList` | 4.0 |
+| Live data | Changes from a server, with reconnecting | `live` | 4.0 |
+| Live data | Reload when the network returns | `Store.online` | 4.0 |
+| Storage | Saved values and drafts | `Storage`, `Saved` | 4.0 |
+| Storage | Last data shown on the next start | `Cache` | 4.0 |
+| Storage | Writes made offline | `Outbox` | 4.0 |
+| Tools | Every request in the DevTools log | `onActivity`, `logActivity` | 4.0 |
+| Tests | Requests that finish on demand, memory storage | `FakeRequests`, `MemoryStorage` | 4.0 |
 
 Outside Oref: routing, HTTP clients, UI components, databases and code
 generation.
@@ -60,7 +61,12 @@ generation.
 - **Edits are layers.** The visible object is the server's copy with pending edits
   applied, an idea from [TanStack DB](https://tanstack.com/db). It removes undo
   code and lets a read and an edit of the same object both take effect.
-- **Queries are fields, not string keys.** A store refers to them directly.
+- **Queries are fields, not string keys.** A store refers to them directly. Only a
+  query or write that outlives the process needs a name.
+- **An outbox is opt-in and strictly ordered.** A later write can depend on an
+  earlier one, so nothing overtakes or merges.
+- **DevTools integration is a log.** It uses the Logging view that exists. An own
+  DevTools extension is a second app to build and ship, and 2.x showed its cost.
 
 ## Release and adoption
 
@@ -68,7 +74,7 @@ generation.
    the stable release.
 2. Publish migration guides from 3.x, `setState`, Provider and Riverpod. Have a
    Riverpod user review the pilot before quoting its numbers.
-3. Work on 4.1 only from requests by people who use 4.0.
+3. Add features after 4.0 only from requests by people who use it.
 
 Stop and reconsider if no outside project uses 4.0 three months after its stable
 release. More features would not fix that.
@@ -79,4 +85,5 @@ release. More features would not fix that.
 - A created object appears in lists after they reload.
 - Making a request obsolete does not abort it.
 - Objects and their mutations are kept until their store is disposed.
-- An autosave that is still waiting is lost if the process ends.
+- An autosave that is still waiting is lost if the process ends. Use an outbox.
+- A queued write can reach the server twice when an answer is lost.

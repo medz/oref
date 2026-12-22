@@ -2,7 +2,8 @@
 name: oref-state-management
 description: >-
   Build, review and debug Flutter and Dart state with package:oref. Use for
-  local, shared and global state, remote data, forms, optimistic edits, signals,
+  local, shared and global state, remote data, forms, optimistic and offline
+  edits, live updates, persistence, signals,
   reactive collections and effects in Flutter, Jaspr or DartNative.
 ---
 
@@ -37,6 +38,7 @@ Read only the guides needed for the task.
 | --- | --- |
 | Choose an owner. Load, cache, page, create, edit or delete remote data | [Application state](references/application-state.md) |
 | Validate input, show server errors and keep edits during a save | [Forms](references/forms.md) |
+| Save state, show data after a restart, write offline or follow live changes | [Saved, offline and live state](references/offline-and-live.md) |
 | Use the widgets and limit rebuilds | [Flutter](references/flutter.md) |
 | Test a race, or find the cause of a stale or missing update | [Testing and diagnostics](references/testing-and-diagnostics.md) |
 | Recover from a conflicting edit on the server | [Revision conflicts](references/revision-conflicts.md) |

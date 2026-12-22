@@ -82,6 +82,9 @@ earlier data show at once while it reloads. A null key clears the data.
 `retries` is zero by default. Enable it for reads that may fail for a moment,
 and not where an error means that the request itself is wrong.
 
+[Saved, offline and live state](offline-and-live.md) shows how data survives a
+restart, how writes wait for the network and how a server pushes changes.
+
 Edits do not reload lists. Pass `reload: true` to `update` when the edit can
 change which objects a list contains or their order.
 
