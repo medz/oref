@@ -70,18 +70,24 @@ class const NewTask({super.key}) extends StatelessWidget {
   // Local: a draft that nothing else needs.
   @override
   Widget build(BuildContext context) => Local(
-    create: () => Signal(''),
+    create: () => Field(''),
     builder: (context, draft) {
       final name = draft.value.trim();
       return ListTile(
-        title: TextField(
-          decoration: const InputDecoration(hintText: 'New task'),
-          onChanged: (text) => draft.value = text,
+        title: TextFieldBuilder(
+          field: draft,
+          builder: (_, controller) => TextField(
+            controller: controller,
+            decoration: const InputDecoration(hintText: 'New task'),
+          ),
         ),
         trailing: FilledButton(
           onPressed: name.isEmpty
               ? null
-              : () => context.store<TaskStore>().tasks[name] = false,
+              : () {
+                  context.store<TaskStore>().tasks[name] = false;
+                  draft.reset();
+                },
           child: const Text('Add'),
         ),
       );
