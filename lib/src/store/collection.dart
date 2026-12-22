@@ -77,10 +77,12 @@ final class Collection<K extends Object, V extends Object>._(
 
   /// Creates objects. The lists of this collection reload after a success,
   /// because only the server knows where the new object belongs.
-  Mutation<D, V> insert<D>(Future<V> Function(D draft) send) => .exclusive(
-    (draft) => _read(() => send(draft), (entity) => [entity]),
-    commit: (_, _) => invalidate(),
-  );
+  Mutation<D, V> insert<D>(Future<V> Function(D draft) send) =>
+      .exclusive((draft) async {
+        final entity = await _read(() => send(draft), (entity) => [entity]);
+        invalidate();
+        return entity;
+      });
 
   /// Edits objects, with one exclusive mutation per id.
   ///

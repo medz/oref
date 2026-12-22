@@ -223,6 +223,15 @@ void main() {
     });
   }
 
+  test('a create that is cancelled too late still reloads the lists', () async {
+    await answer(0, []);
+    store.create('B');
+    store.create.cancel();
+    store.creates.succeed(0, note('2', 'B'));
+    await settle();
+    expect(store.reads.received.length, 2);
+  });
+
   test('a late create reply does not bring back a deleted object', () async {
     await answer(0, []);
     store.create('B');

@@ -78,5 +78,6 @@ release. More features would not fix that.
 - An edit function can run more than once, so it must set a value.
 - A created object appears in lists after they reload.
 - Making a request obsolete does not abort it.
+- An id must not be used again for a new object while a request for the old one runs.
 - Objects and their mutations are kept until their store is disposed.
 - An autosave that is still waiting is lost if the process ends.
