@@ -197,6 +197,19 @@ void main() {
     effect.dispose();
   });
 
+  test('a call made by an activity callback comes after its cause', () async {
+    final sent = <int>[];
+    late final Mutation<int, void> save;
+    save = Mutation.queued((value) async => sent.add(value));
+    Mutation.onActivity = (activity) {
+      if (activity.arg == 1 && activity.result == null) save(2);
+    };
+    addTearDown(() => Mutation.onActivity = null);
+    await save(1);
+    await Future<void>.delayed(.zero);
+    expect(sent, [1, 2]);
+  });
+
   test('a failing activity callback does not change the outcome', () async {
     final failures = <Object>[];
     Mutation.onActivity = (_) => throw StateError('log');

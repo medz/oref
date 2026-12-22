@@ -148,8 +148,10 @@ final class Mutation<A, R>._(
         )),
       ),
     );
+    // The call takes its place before the callback can make another one.
+    final running = _run(arg);
     report(null);
-    final result = await _run(arg);
+    final result = await running;
     report(result);
     return result;
   }

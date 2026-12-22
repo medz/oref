@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'effects.dart';
 import 'mutation.dart';
+import 'publish.dart';
 
 /// Keeps text by key, for example in a file, a database or preferences.
 ///
@@ -86,7 +87,7 @@ final class SavedText(final Storage _storage, final String _key) {
       try {
         await _storage.write(_key, text);
       } catch (error, stack) {
-        Mutation.onError?.call(error, stack);
+        publish(() => Mutation.onError?.call(error, stack));
       }
     }
     _writing = false;
@@ -99,7 +100,7 @@ Future<void> guardSaved(Future<void> Function() restore) async {
   try {
     await restore();
   } catch (error, stack) {
-    Mutation.onError?.call(error, stack);
+    publish(() => Mutation.onError?.call(error, stack));
   }
 }
 

@@ -18,6 +18,16 @@ final class SlowStorage(final Future<String?> text) implements Storage {
   Future<void> write(String key, String value) async => written.add(value);
 }
 
+final class FlakyStorage() implements Storage {
+  final written = <String>[];
+  bool broken = true;
+  @override
+  String? read(String key) => null;
+  @override
+  void write(String key, String value) =>
+      broken ? throw StateError('disk') : written.add(value);
+}
+
 final class EmptyStore() extends Store;
 
 final class BrokenStorage() implements Storage {
@@ -126,6 +136,23 @@ void main() {
       expect((count.value, errors.length), (0, 1));
     },
   );
+
+  test('a failing error callback does not stop later saves', () async {
+    final failures = <Object>[];
+    final storage = FlakyStorage();
+    final count = Signal(0);
+    Mutation.onError = (_, _) => throw StateError('report');
+    await runZonedGuarded(() async {
+      save(storage, count);
+      count.value = 1;
+      await settle();
+      storage.broken = false;
+      count.value = 2;
+      await settle();
+    }, (error, _) => failures.add(error));
+    expect(storage.written, ['2']);
+    expect(failures, [isStateError]);
+  });
 
   test('cached pages keep null items', () async {
     final storage = MemoryStorage();
