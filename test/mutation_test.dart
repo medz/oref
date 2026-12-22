@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:oref/oref.dart';
 import 'package:oref/testing.dart';
@@ -178,6 +180,17 @@ void main() {
     expect((start.name, start.arg, start.result), ('save', 'a', null));
     expect(end.result, isA<Failed>());
     logActivity(end);
+  });
+
+  test('a failing activity callback does not change the outcome', () async {
+    final failures = <Object>[];
+    Mutation.onActivity = (_) => throw StateError('log');
+    addTearDown(() => Mutation.onActivity = null);
+    await runZonedGuarded(() async {
+      final save = Mutation.exclusive((String text) async => text.length);
+      expect(await save('ab'), isA<Committed<int>>());
+    }, (error, _) => failures.add(error));
+    expect(failures, [isStateError, isStateError]);
   });
 
   test('a mutation without an argument returns its value', () async {

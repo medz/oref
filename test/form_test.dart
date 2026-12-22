@@ -158,6 +158,28 @@ void main() {
     });
   });
 
+  test('a saved value is not checked again', () {
+    fakeAsync((async) {
+      final checks = FakeRequests<String, String?>();
+      final saves = FakeRequests<void, void>();
+      final user = Field('', check: checks.call);
+      final form = FormModel([user], () async {
+        await saves(null);
+        return const Committed(null);
+      });
+      user.value = 'ann';
+      form.submit();
+      user.value = 'anna';
+      user.value = 'ann';
+      async.elapse(const Duration(seconds: 1));
+      saves.succeed(0, null);
+      async.flushMicrotasks();
+      checks.succeed(0, 'Taken');
+      async.flushMicrotasks();
+      expect((form.dirty, user.error, user.checking), (false, null, false));
+    });
+  });
+
   test('a list saves the rows that were sent', () async {
     Field<String> line(String text) =>
         Field(text, validate: (text) => text.isEmpty ? 'Empty' : null);

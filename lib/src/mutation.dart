@@ -138,12 +138,14 @@ final class Mutation<A, R>._(
 
   Future<MutationResult<R>> _report(A arg) async {
     final watch = clock.stopwatch()..start();
-    void report(MutationResult<R>? result) => onActivity?.call((
-      name: _name ?? '$runtimeType',
-      arg: arg,
-      result: result,
-      elapsed: watch.elapsed,
-    ));
+    void report(MutationResult<R>? result) => publish(
+      () => onActivity?.call((
+        name: _name ?? '$runtimeType',
+        arg: arg,
+        result: result,
+        elapsed: watch.elapsed,
+      )),
+    );
     report(null);
     final result = await _run(arg);
     report(result);

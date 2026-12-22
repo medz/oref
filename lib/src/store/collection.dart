@@ -163,7 +163,7 @@ final class Collection<K extends Object, V extends Object>._(
     final mutations = <K, Mutation<A, void>>{};
     return (id) => mutations[id] ??= queue == null
         ? .exclusive((arg) => edit(id, arg, () => send(id, arg)), name: name)
-        : .parallel((arg) => edit(id, arg, () => queue(id, arg)), name: name);
+        : .parallel((arg) => queue(id, arg), name: name);
   }
 
   /// Deletes objects. They disappear at once and return if the request fails.
@@ -182,13 +182,13 @@ final class Collection<K extends Object, V extends Object>._(
     ]) => _edit(_Edit(id, (_) => null, true, order), send);
     final queue = _queue(name, outbox, (id, Object? _) => send(id), edit, null);
     return .parallel(
-      (id) => edit(id, null, () => queue?.call(id, null) ?? send(id)),
+      (id) => queue?.call(id, null) ?? edit(id, null, () => send(id)),
       name: name,
     );
   }
 
   /// Queues edits, and shows those that an earlier run of the app left behind.
-  Future<Object?> Function(K id, A arg)? _queue<A>(
+  Future<void> Function(K id, A arg)? _queue<A>(
     String? name,
     Outbox? outbox,
     Future<void> Function(K id, A arg) send,
@@ -206,11 +206,22 @@ final class Collection<K extends Object, V extends Object>._(
       ),
       name: name,
     );
-    return outbox._action(
+    final queue = outbox._action(
       name!,
       (id, arg) => send(id as K, _restore(arg, fromJson)) as Future<Object?>,
       resumed.run,
     );
+    return (id, arg) {
+      Future<void> start() async {
+        final answer = queue(id, arg);
+        await edit(id, arg, () => answer, 0);
+      }
+
+      // Observers can write too, so the queue and the edit come first.
+      late final Future<void> done;
+      publish(() => done = start());
+      return done;
+    };
   }
 
   static A _restore<A>(Object? json, A Function(Object? json)? fromJson) =>

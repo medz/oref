@@ -102,7 +102,11 @@ final class Field<T>(
     // After a save the server would report the user's own value as taken.
     _checks?.cancel();
     final sent = _value.value;
-    return () => _saved.value = sent;
+    return () {
+      _saved.value = sent;
+      // The same applies to a check that started during the request.
+      if (_value.value == sent) _checks?.cancel();
+    };
   }
 
   @override

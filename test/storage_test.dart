@@ -505,6 +505,24 @@ void main() {
     store.dispose();
   });
 
+  test('writes made by an observer come after the one it saw', () async {
+    final storage = MemoryStorage();
+    final store = Notes(storage)
+      ..list
+      ..pin;
+    store.reads.succeed(0, (items: [note('1', 'A')], next: null));
+    await settle();
+    Effect((_) {
+      if (store.notes['1']!.pinned) untracked(() => store.pin('1')(false));
+    });
+    store.pin('1')(true);
+    expect(store.shown, [note('1', 'A')]);
+    store.pins.succeed(0, null);
+    await settle();
+    expect(store.pins.received, [('1', true), ('1', false)]);
+    store.dispose();
+  });
+
   test('a write that cannot reach the server is sent again', () {
     fakeAsync((async) {
       final store = Notes(MemoryStorage())..list;
