@@ -18,9 +18,9 @@ Lines exclude blanks, comments and the shared widgets.
 
 | | Oref | Riverpod |
 | --- | ---: | ---: |
-| State | 37 | 207 |
+| State | 37 | 208 |
 | View | 76 | 82 |
-| Total | 113 | 289 |
+| Total | 113 | 290 |
 
 The saving is in state code. Oref builds in the coordination that the Riverpod
 version writes by hand, with about 730 lines of library code. A Riverpod team

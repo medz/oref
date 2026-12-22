@@ -217,8 +217,9 @@ class DraftNotifier(final String? id) extends Notifier<Draft> {
       }
       state = _copy(saved: title, saving: false);
     } on TitleTaken {
-      if (ref.mounted)
+      if (ref.mounted) {
         state = _copy(taken: state.title == title, saving: false);
+      }
     } catch (_) {
       if (ref.mounted) state = _copy(failed: true, saving: false);
     } finally {
