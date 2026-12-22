@@ -137,12 +137,13 @@ final class Collection<K extends Object, V extends Object>._(
     _requests.add(started);
     try {
       final result = await fetch();
-      batch(() {
+      publish(() {
         for (final entity in entities(result)) {
           final id = _id(entity);
           if ((_readAt[id] ?? 0) > started) continue;
           _readAt[id] = started;
-          _setServer(id, _replay(id, entity, started));
+          // An edit that cannot be applied must not hold back other objects.
+          publish(() => _setServer(id, _replay(id, entity, started)));
         }
       });
       return result;

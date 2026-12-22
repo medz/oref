@@ -47,7 +47,10 @@ class Query<K extends Object, R>._(
       if (_options.debounce == .zero) {
         _start(key);
       } else {
-        onCleanup(Timer(_options.debounce, () => _start(key)).cancel);
+        _debounce = Timer(
+          _options.debounce,
+          () => _start(key, _shown(key)?.data),
+        );
       }
     });
   }
@@ -61,6 +64,7 @@ class Query<K extends Object, R>._(
   final _cache = <K, _Loaded<K, R>>{};
   late _Request<K, R> _request;
   int _attempt = 0;
+  Timer? _debounce;
 
   late final _load = Mutation.latest(
     (_Request<K, R> request) => _withRetries(_request = request),
@@ -94,11 +98,14 @@ class Query<K extends Object, R>._(
     if (_current.value case final key?) await _start(key, _shown(key)?.data);
   }
 
-  Future<void> _start(K key, [R? previous]) => _send((
-    key: key,
-    at: null,
-    fetch: (obsolete) => _fetch(key, previous, obsolete),
-  ));
+  Future<void> _start(K key, [R? previous]) {
+    _debounce?.cancel();
+    return _send((
+      key: key,
+      at: null,
+      fetch: (obsolete) => _fetch(key, previous, obsolete),
+    ));
+  }
 
   // A write that outlives its store can still ask for a reload.
   Future<void> _send(_Request<K, R> request) async {
@@ -129,6 +136,7 @@ class Query<K extends Object, R>._(
   }
 
   void _stop() {
+    _debounce?.cancel();
     _attempt++;
     _load.cancel();
   }
