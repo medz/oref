@@ -21,6 +21,10 @@ Future<void> main() async {
     if (result case Failed(error: RevisionConflict())) {
       print('Publish rejected (HTTP 412). Reloading before retry.');
       await store.article.refresh();
+      if (store.article.error case final error?) {
+        print('Not published, because the reload failed: $error');
+        return;
+      }
       result = await publish((channel: 'tech', notify: false));
     }
     if (result case Failed(:final error)) print('Not published: $error');
