@@ -86,6 +86,25 @@ void main() {
     expect(store.titles, ['B!']);
   });
 
+  test('edits that settle out of order keep the last settled value', () async {
+    await answer(0, [note('1', 'A')]);
+    final requests = FakeRequests<String, void>();
+    Mutation<String, void> rename() => store.notes.update(
+      (id, String title) => requests(title),
+      (note, String title) => (id: note.id, title: title, pinned: note.pinned),
+    )('1');
+    store.list.refresh();
+    rename()('first');
+    rename()('second');
+    requests.succeed(1, null);
+    await settle();
+    requests.succeed(0, null);
+    await settle();
+    expect(store.titles, ['first']);
+    await answer(1, [note('1', 'A')]);
+    expect(store.titles, ['first']);
+  });
+
   test('an older read cannot replace a newer one', () async {
     store.folder.value = 'archive';
     await answer(1, [note('1', 'new')]);

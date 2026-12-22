@@ -1,45 +1,31 @@
 import 'package:flutter/widgets.dart';
 
+import '../effects.dart';
 import '../store.dart';
+import 'local.dart';
 
 /// Creates a store for a subtree and disposes it with that subtree.
 ///
 /// When the app returns to the foreground, data that is no longer fresh reloads
-/// unless [refreshOnResume] is false.
+/// unless [refreshOnResume] is false. Like [create], it is read once.
 class StoreProvider<T extends Store>({
   required final T Function(BuildContext context) create,
   required final Widget child,
   final bool refreshOnResume = true,
   super.key,
-}) extends StatefulWidget {
+}) extends StatelessWidget {
   @override
-  State<StoreProvider<T>> createState() => _StoreProviderState<T>();
-}
-
-class _StoreProviderState<T extends Store>() extends State<StoreProvider<T>> {
-  late final _store = widget.create(context);
-  late final _lifecycle = AppLifecycleListener(
-    onResume: () {
-      if (widget.refreshOnResume) _store.refreshStale();
+  Widget build(BuildContext context) => Local(
+    create: () {
+      final store = create(context);
+      if (refreshOnResume) {
+        final lifecycle = AppLifecycleListener(onResume: store.refreshStale);
+        Effect((onCleanup) => onCleanup(lifecycle.dispose));
+      }
+      return store;
     },
+    builder: (_, store) => _StoreScope<T>(store: store, child: child),
   );
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle;
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    _store.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      _StoreScope<T>(store: _store, child: widget.child);
 }
 
 class _StoreScope<T extends Store>({

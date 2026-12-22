@@ -162,6 +162,10 @@ final class Collection<K extends Object, V extends Object>._(
       rethrow;
     }
     edit.settled = ++_clock;
+    // Overlapping reads replay settled edits in the order they settled.
+    _edits
+      ..remove(edit)
+      ..add(edit);
     if (result is V) {
       _replace(edit.id, result);
     } else {

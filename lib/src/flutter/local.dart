@@ -20,7 +20,13 @@ class Local<T>({
 
 class _LocalState<T>() extends State<Local<T>> {
   final _scope = ReactiveScope();
-  late final T _state = _scope.run(widget.create);
+  late final T _state = _scope.run(() {
+    final state = widget.create();
+    if (state case final Store store) {
+      Effect((onCleanup) => onCleanup(store.dispose));
+    }
+    return state;
+  });
 
   @override
   Widget build(BuildContext context) =>
@@ -28,7 +34,6 @@ class _LocalState<T>() extends State<Local<T>> {
 
   @override
   void dispose() {
-    if (_state case final Store store) store.dispose();
     _scope.dispose();
     super.dispose();
   }

@@ -7,46 +7,54 @@ the editor.
 
 ## Save against the revision the user saw
 
-Keep the revision in the shared object. The edit sends it, and the server
-answers with the new object or rejects an old revision.
+Keep the object that editing started from next to the draft, and send its
+revision. Do not read the revision from the shared copy when saving. A refresh
+in the background can advance that copy, and the server would then accept a
+draft written against older text.
 
 ```dart
 import 'package:oref/oref.dart';
 
 typedef Doc = ({String id, int revision, String text});
+typedef Draft = ({Doc base, String text});
 
 final class Conflict() implements Exception;
 
 final class DocStore(
   final Future<Doc> Function(String id) fetch,
-  final Future<Doc> Function(Doc base, String text) write,
+  final Future<Doc> Function(Draft draft) write,
 ) extends Store {
   late final docs = collection((Doc doc) => doc.id);
   late final doc = docs.one(() => 'plan', fetch);
   late final save = docs.update(
-    (id, String text) => write(docs[id]!, text),
-    (doc, String text) => (id: doc.id, revision: doc.revision, text: text),
+    (_, Draft draft) => write(draft),
+    (doc, Draft draft) =>
+        (id: doc.id, revision: doc.revision, text: draft.text),
     optimistic: false,
   );
 }
 
 Future<void> main() async {
   Doc remote = (id: 'plan', revision: 1, text: 'Launch');
-  final store = DocStore((_) async => remote, (base, text) async {
+  final store = DocStore((_) async => remote, (draft) async {
+    final (:base, :text) = draft;
     if (base.revision != remote.revision) throw Conflict();
     return remote = (id: base.id, revision: base.revision + 1, text: text);
   });
   await store.doc.refresh();
+  final base = store.docs['plan']!;
+
+  // Someone else saves, and this device refreshes while the user types.
   remote = (id: 'plan', revision: 2, text: 'Friday launch');
+  await store.doc.refresh();
 
   final save = store.save('plan');
-  final result = await save('Launch at noon');
+  final result = await save((base: base, text: 'Launch at noon'));
   assert(result is Failed && result.error is Conflict);
-  assert(store.docs['plan']!.text == 'Launch');
 
   // The user compares the draft with the latest text before saving again.
-  await store.doc.refresh();
-  await save('Friday launch at noon');
+  final latest = store.docs['plan']!;
+  await save((base: latest, text: 'Friday launch at noon'));
   assert(store.docs['plan'] == remote && remote.revision == 3);
   store.dispose();
 }

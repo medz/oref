@@ -46,6 +46,31 @@ void main() {
     expect((local.disposed, shared.disposed), (true, true));
   });
 
+  testWidgets('a failed create runs once and leaves nothing active', (
+    tester,
+  ) async {
+    final source = Signal(0);
+    final events = <Object>[];
+    Never create() {
+      events.add('create');
+      Effect((_) => events.add(source.value));
+      throw StateError('create');
+    }
+
+    for (final owner in [
+      Local<Object>(create: create, builder: (_, _) => const SizedBox()),
+      StoreProvider<_Probe>(create: (_) => create(), child: const SizedBox()),
+    ]) {
+      events.clear();
+      await tester.pumpWidget(owner);
+      expect(tester.takeException(), isStateError);
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), null);
+      source.value++;
+      expect(events, ['create', source.value - 1]);
+    }
+  });
+
   testWidgets('a missing provider names the store', (tester) async {
     await tester.pumpWidget(
       Builder(
