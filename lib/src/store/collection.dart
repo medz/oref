@@ -13,6 +13,10 @@ final class Collection<K extends Object, V extends Object>._(
   final Cache<V>? _cache,
 ) {
   final _server = ReactiveMap<K, V>({});
+
+  /// When the server last told about an object, in milliseconds. Caches keep it
+  /// to find the newest copy.
+  final _heardAt = <K, int>{};
   final _visible = ReactiveMap<K, V>({});
   final _edits = <_Edit<K, V>>[];
   final _queries = <Query<Object, Object?>>[];
@@ -248,17 +252,15 @@ final class Collection<K extends Object, V extends Object>._(
   // Pending edits are not saved, because the server can still refuse them.
   Object? _encode(K id) {
     final entity = _server[id];
-    return entity == null ? null : _cache!.toJson(entity);
+    return entity == null ? null : [_heardAt[id], _cache!.toJson(entity)];
   }
 
   K _decode(Object? json) {
-    final entity = _cache!.fromJson(json);
+    final [at as int, saved] = json! as List<Object?>;
+    final entity = _cache!.fromJson(saved);
     final id = _id(entity);
-    // Anything heard from the server, even a removal, is newer than the cache.
-    if (!_readAt.containsKey(id)) {
-      _readAt[id] = 0;
-      _setServer(id, entity);
-    }
+    // A removal during this run counts too, so the object stays away.
+    if (at > (_heardAt[id] ?? 0)) _setServer(id, entity, at);
     return id;
   }
 
@@ -302,7 +304,10 @@ final class Collection<K extends Object, V extends Object>._(
         ..add(edit);
       // The answer to a write is newer than any read that is still running.
       if (result is V) _readAt[edit.id] = ++_clock;
-      _setServer(edit.id, entity);
+      // An edit of an object that was never loaded tells nothing about it.
+      if (result is V || _server.containsKey(edit.id)) {
+        _setServer(edit.id, entity);
+      }
     } finally {
       _requests.remove(started);
       _forgetEdits();
@@ -332,7 +337,8 @@ final class Collection<K extends Object, V extends Object>._(
     if (change is Added) invalidate();
   }
 
-  void _setServer(K id, V? entity) {
+  void _setServer(K id, V? entity, [int? at]) {
+    _heardAt[id] = at ?? clock.now().millisecondsSinceEpoch;
     if (entity == null) {
       _server.remove(id);
     } else {

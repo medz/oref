@@ -287,6 +287,34 @@ void main() {
     second.dispose();
   });
 
+  test('the newest cached copy of an object wins', () {
+    fakeAsync((async) {
+      final storage = MemoryStorage();
+      Query<String, String> open(Notes store) => store.notes.one(
+        () => '1',
+        (_) async => note('1', 'B'),
+        freshFor: const Duration(days: 1),
+        name: 'open',
+      );
+      final first = Notes(storage)..list;
+      first.reads.succeed(0, (items: [note('1', 'A')], next: null));
+      async.elapse(const Duration(seconds: 1));
+      first.dispose();
+      final second = Notes(storage);
+      open(second);
+      async.elapse(const Duration(seconds: 1));
+      second.dispose();
+
+      for (final listFirst in [true, false]) {
+        final third = Notes(MemoryStorage(storage.values));
+        if (listFirst) third.list;
+        open(third);
+        expect(third.shown, [note('1', 'B')]);
+        third.dispose();
+      }
+    });
+  });
+
   test('an object removed while its cache loads stays removed', () async {
     final storage = MemoryStorage();
     final first = Notes(storage)..list;
@@ -427,6 +455,31 @@ void main() {
     }, (error, _) => failures.add(error));
     expect((failures.length, store.writes.pending), (1, 1));
     expect(store.pins.received, [('1', true), ('2', true)]);
+    store.dispose();
+  });
+
+  test('a failing observer does not stop restored writes', () async {
+    final failures = <Object>[];
+    final text = Completer<String?>();
+    late final Notes store;
+    await runZonedGuarded(() async {
+      store = Notes(SlowStorage(text.future))..pin;
+      store.notes.live(
+        () => 'inbox',
+        (_) => Stream.value(Changed(note('1', 'A'))),
+      );
+      Effect((_) {
+        if (store.writes.pending == 1) throw StateError('view');
+      });
+      Store.online.value = false;
+      Store.online.value = true;
+      text.complete('[{"name":"pin","id":"1","arg":true}]');
+      await settle();
+      store.pins.succeed(0, null);
+      await settle();
+    }, (error, _) => failures.add(error));
+    expect(failures, [isStateError]);
+    expect(store.notes['1'], note('1', 'A', pinned: true));
     store.dispose();
   });
 

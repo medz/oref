@@ -38,7 +38,7 @@ final class Outbox._(
             index - saved.length,
           ),
       ];
-      _waiting.value = [...restored, ..._waiting.value];
+      publish(() => _waiting.value = [...restored, ..._waiting.value]);
       restored.forEach(_resume);
     }).whenComplete(() {
       _loaded = true;
