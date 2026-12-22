@@ -114,6 +114,9 @@ connectivity.onConnectivityChanged.listen(
   `cache`.
 - Set `keepFor` to how long old data may be shown. Data that is not fresh still
   reloads.
+- A cache holds what its query showed last. An edit or delete made while that query
+  was not open reaches it with the next reload, so keep `freshFor` short for cached
+  lists.
 - Keys of queries must be JSON values. Cursors must be strings, numbers or booleans.
   Encode a compound cursor as a string.
 
