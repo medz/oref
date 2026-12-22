@@ -26,8 +26,8 @@ final class Live<Q extends Object, E>._(
     Effect((onCleanup) {
       final key = _current.value;
       if (key == null || !Store.online.value) return;
-      untracked(() => _open(key));
       onCleanup(_close);
+      untracked(() => _open(key));
     });
   }
 
@@ -44,7 +44,13 @@ final class Live<Q extends Object, E>._(
   void _open(Q key) {
     final reconnected = key == _lastKey;
     _lastKey = key;
-    _events = _connect(key).listen(
+    final Stream<E> changes;
+    try {
+      changes = _connect(key);
+    } catch (error) {
+      return _reopen(key, error);
+    }
+    _events = changes.listen(
       (change) {
         _failures = 0;
         _error.value = null;

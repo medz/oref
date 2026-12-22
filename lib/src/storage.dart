@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'effects.dart';
 import 'mutation.dart';
-import 'values.dart';
 
 /// Keeps text by key, for example in a file, a database or preferences.
 ///
@@ -29,22 +28,28 @@ final class Saved(
   required final void Function(Object? json) _load,
 }) {
   this {
-    final initial = untracked(_encode);
-    ready = guardSaved(() async {
-      final read = untracked(() => _storage.read(key));
-      // Waits only if it must, so the first frame can show the saved copy.
-      final text = read is Future<String?> ? await read : read;
-      if (text != null && untracked(_encode) == initial) _restore(text);
-    }).whenComplete(() => _ready.value = true);
+    ready =
+        guardSaved(() async {
+          final read = untracked(() => _storage.read(key));
+          // Waits only if it must, so the first frame can show the saved copy.
+          final text = read is Future<String?> ? await read : read;
+          if (text != null && !_changed) _restore(text);
+        }).whenComplete(() {
+          _loaded = true;
+          if (_changed) _text.write(_seen);
+        });
     Effect((_) {
-      if (!_ready.value) return;
       final text = _encode();
-      if (text != (_stored ?? initial)) _text.write(_stored = text);
+      if (text == _seen) return;
+      _seen = text;
+      _changed = true;
+      if (_loaded) _text.write(text);
     });
   }
 
-  final _ready = Signal(false);
-  String? _stored;
+  late String _seen = untracked(_encode);
+  bool _changed = false;
+  bool _loaded = false;
   late final _text = SavedText(_storage, key);
 
   /// Completes when the saved copy was applied or there was none.
@@ -53,8 +58,12 @@ final class Saved(
   String _encode() => jsonEncode(_save());
 
   void _restore(String text) {
-    untracked(() => batch(() => _load(jsonDecode(text))));
-    _stored = text;
+    untracked(
+      () => batch(() {
+        _load(jsonDecode(text));
+        _seen = text;
+      }),
+    );
   }
 }
 

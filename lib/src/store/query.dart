@@ -10,12 +10,13 @@ typedef _Options = ({
   String? name,
 });
 
-/// Turns the data of a query into JSON and back.
+/// Turns the data of a query into JSON and back. An empty list means that the
+/// data no longer exists.
 typedef _Codec<R> = ({
   Storage storage,
   String key,
-  Object? Function(R data) encode,
-  R Function(Object? json) decode,
+  List<Object?> Function(R data) encode,
+  R Function(List<Object?> json) decode,
 });
 
 typedef _Loaded<K, R> = ({K key, R data, DateTime at});
@@ -141,15 +142,14 @@ class Query<K extends Object, R>._(
     },
     load: (dynamic json) {
       final key = _current.value;
-      // A null stands for a cleared query or a deleted object.
-      if (json?['data'] == null || jsonEncode(json['key']) != jsonEncode(key)) {
-        return;
-      }
+      if (json == null || jsonEncode(json['key']) != jsonEncode(key)) return;
+      final data = json['data'] as List;
+      if (data.isEmpty) return;
       final at = DateTime.fromMillisecondsSinceEpoch(json['at'] as int);
       if (clock.now().difference(at) >= _options.keepFor) return;
       _loaded.value = _cache[key!] = (
         key: key,
-        data: codec.decode(json['data']),
+        data: codec.decode(data),
         at: at,
       );
     },
@@ -238,7 +238,7 @@ final class Pages<K extends Object, C extends Object, T>._(
   }
 }
 
-Object? Function(List<Paged<C, T>>) _encodePages<C, T>(
+List<Object?> Function(List<Paged<C, T>>) _encodePages<C, T>(
   List<Object?> Function(List<T> items) encode,
 ) =>
     (pages) => [
@@ -246,11 +246,11 @@ Object? Function(List<Paged<C, T>>) _encodePages<C, T>(
         {'items': encode(items), 'next': next},
     ];
 
-List<Paged<C, T>> Function(Object?) _decodePages<C, T>(
+List<Paged<C, T>> Function(List<Object?>) _decodePages<C, T>(
   T Function(Object? json) decode,
 ) =>
     (json) => [
-      for (final page in json as List)
+      for (final dynamic page in json)
         (
           items: [for (final item in page['items'] as List) decode(item)],
           next: page['next'] as C?,

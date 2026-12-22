@@ -73,8 +73,8 @@ abstract class Store() {
         Cache(:final storage, :final key, :final toJson, :final fromJson) => (
           storage: storage,
           key: key,
-          encode: toJson,
-          decode: fromJson,
+          encode: (data) => [toJson(data)],
+          decode: (json) => fromJson(json.single),
         ),
       },
     ),

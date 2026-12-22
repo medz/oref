@@ -104,6 +104,23 @@ void main() {
     });
   });
 
+  test('a connect that throws is tried again', () {
+    fakeAsync((async) {
+      final room = Room();
+      var attempts = 0;
+      final live = room.notes.live(() => 'inbox', (String _) {
+        if (attempts++ < 2) throw StateError('no socket');
+        return const Stream.empty();
+      });
+      expect(live.error, isStateError);
+      async.elapse(const Duration(seconds: 3));
+      expect(attempts, 3);
+      room.dispose();
+      async.elapse(const Duration(minutes: 1));
+      expect(attempts, 3);
+    });
+  });
+
   test('a new key subscribes once and does not reload the new list twice', () {
     withRoom((async, room) {
       room.folder.value = 'archive';

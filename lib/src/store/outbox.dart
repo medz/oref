@@ -25,9 +25,15 @@ final class Outbox._(
     guardSaved(() async {
       final text = await _storage.read(_key);
       if (text == null) return;
+      final saved = jsonDecode(text) as List;
       final restored = [
-        for (final entry in jsonDecode(text) as List)
-          _Waiting(entry['name'] as String, entry['id'], entry['arg']),
+        for (final (index, dynamic entry) in saved.indexed)
+          _Waiting(
+            entry['name'] as String,
+            entry['id'],
+            entry['arg'],
+            index - saved.length,
+          ),
       ];
       _waiting.value = [...restored, ..._waiting.value];
       restored.forEach(_resume);
@@ -102,7 +108,12 @@ final class Outbox._(
   }
 }
 
-final class _Waiting(final String name, final Object? id, final Object? arg) {
+final class _Waiting(
+  final String name,
+  final Object? id,
+  final Object? arg, [
+  final int order = 0,
+]) {
   // Nobody waits for the answer to a restored write that cannot be decoded.
   final answer = Completer<Object?>()..future.ignore();
 

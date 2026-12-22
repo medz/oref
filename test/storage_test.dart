@@ -184,6 +184,81 @@ void main() {
     second.dispose();
   });
 
+  test('a value typed and cleared while loading stays cleared', () async {
+    final text = Completer<String?>();
+    final count = Signal(0);
+    final saved = save(SlowStorage(text.future), count);
+    count.value = 1;
+    count.value = 0;
+    text.complete('3');
+    await saved.ready;
+    expect(count.value, 0);
+  });
+
+  test('a cached query keeps data that is encoded as null', () async {
+    final storage = MemoryStorage();
+    Query<String, bool> flag(Store store) => store.query(
+      () => 'flag',
+      (_) async => false,
+      cache: Cache(
+        storage,
+        'flag',
+        toJson: (on) => on ? true : null,
+        fromJson: (json) => json != null,
+      ),
+    );
+    final first = EmptyStore();
+    flag(first);
+    await settle();
+    first.dispose();
+    final second = EmptyStore();
+    expect(flag(second).data, false);
+    second.dispose();
+  });
+
+  test('restored edits stay below newer ones', () async {
+    final storage = MemoryStorage();
+    final first = Notes(storage)..list;
+    first.reads.succeed(0, (items: [note('1', 'A')], next: null));
+    await settle();
+    Store.online.value = false;
+    first.pin('1')(false);
+    first.pin('1')(true);
+    await settle();
+    first.dispose();
+
+    final second = Notes(storage)
+      ..list
+      ..pin;
+    second.pin('1')(false);
+    await settle();
+    expect(second.writes.pending, 3);
+    expect(second.shown, [note('1', 'A')]);
+    second.dispose();
+  });
+
+  test('an object removed while its cache loads stays removed', () async {
+    final storage = MemoryStorage();
+    final first = Notes(storage)..list;
+    first.reads.succeed(0, (
+      items: [note('1', 'A'), note('2', 'B')],
+      next: null,
+    ));
+    await settle();
+    first.dispose();
+
+    final text = Completer<String?>();
+    final second = Notes(SlowStorage(text.future))..list;
+    final changes = StreamController<Change<String, Note>>();
+    second.notes.live(() => 'inbox', (_) => changes.stream);
+    changes.add(const Removed('1'));
+    await settle();
+    text.complete(storage.values['notes/list']);
+    await settle();
+    expect(second.shown, [note('2', 'B')]);
+    second.dispose();
+  });
+
   test('text that does not fit is reported and replaced later', () async {
     final errors = <Object>[];
     Mutation.onError = (error, _) => errors.add(error);

@@ -46,7 +46,7 @@ final class Collection<K extends Object, V extends Object>._(
         retries: retries,
         name: name,
       ),
-      _codec(name, _encode, _decode),
+      _codec(name, (id) => [?_encode(id)], (json) => _decode(json.single)),
     ),
   );
 
@@ -137,12 +137,18 @@ final class Collection<K extends Object, V extends Object>._(
     Outbox? outbox,
     A Function(Object? json)? fromJson,
   }) {
-    Future<void> edit(K id, A arg, Future<void> Function() send) async {
+    Future<void> edit(
+      K id,
+      A arg,
+      Future<void> Function() send, [
+      int order = 0,
+    ]) async {
       await _edit(
         _Edit(
           id,
           (entity) => entity == null ? null : apply(entity, arg),
           optimistic,
+          order,
         ),
         send,
       );
@@ -164,8 +170,12 @@ final class Collection<K extends Object, V extends Object>._(
     String? name,
     Outbox? outbox,
   }) {
-    Future<void> edit(K id, Object? _, Future<void> Function() send) =>
-        _edit(_Edit(id, (_) => null, true), send);
+    Future<void> edit(
+      K id,
+      Object? _,
+      Future<void> Function() send, [
+      int order = 0,
+    ]) => _edit(_Edit(id, (_) => null, true, order), send);
     final queue = _queue(name, outbox, (id, Object? _) => send(id), edit, null);
     return .parallel(
       (id) => edit(id, null, () => queue?.call(id, null) ?? send(id)),
@@ -178,7 +188,8 @@ final class Collection<K extends Object, V extends Object>._(
     String? name,
     Outbox? outbox,
     Future<void> Function(K id, A arg) send,
-    Future<void> Function(K id, A arg, Future<void> Function() send) edit,
+    Future<void> Function(K id, A arg, Future<void> Function() send, int order)
+    edit,
     A Function(Object? json)? fromJson,
   ) {
     if (outbox == null) return null;
@@ -187,6 +198,7 @@ final class Collection<K extends Object, V extends Object>._(
         entry.id as K,
         _restore(entry.arg, fromJson),
         () => entry.answer.future,
+        entry.order,
       ),
       name: name,
     );
@@ -221,8 +233,8 @@ final class Collection<K extends Object, V extends Object>._(
 
   _Codec<R>? _codec<R>(
     String? name,
-    Object? Function(R data) encode,
-    R Function(Object? json) decode,
+    List<Object?> Function(R data) encode,
+    R Function(List<Object?> json) decode,
   ) => switch (_cache) {
     Cache(:final storage, :final key) when name != null => (
       storage: storage,
@@ -244,7 +256,11 @@ final class Collection<K extends Object, V extends Object>._(
   K _decode(Object? json) {
     final entity = _cache!.fromJson(json);
     final id = _id(entity);
-    if (!_server.containsKey(id)) _setServer(id, entity);
+    // Anything heard from the server, even a removal, is newer than the cache.
+    if (!_readAt.containsKey(id)) {
+      _readAt[id] = 0;
+      _setServer(id, entity);
+    }
     return id;
   }
 
@@ -274,7 +290,8 @@ final class Collection<K extends Object, V extends Object>._(
   Future<void> _edit(_Edit<K, V> edit, Future<void> Function() send) async {
     final started = ++_clock;
     _requests.add(started);
-    _edits.add(edit);
+    final later = _edits.indexWhere((other) => other.order > edit.order);
+    _edits.insert(later < 0 ? _edits.length : later, edit);
     try {
       final result = await _send(edit, send);
       final entity = result is V
@@ -354,8 +371,11 @@ final class Collection<K extends Object, V extends Object>._(
 final class _Edit<K, V>(
   final K id,
   final V? Function(V? entity) apply,
-  final bool _optimistic,
-) {
+  final bool _optimistic, [
+
+  /// Below zero for a write of an earlier run, which comes before new ones.
+  final int order = 0,
+]) {
   /// When the server accepted this edit, or zero until then.
   int settled = 0;
 
